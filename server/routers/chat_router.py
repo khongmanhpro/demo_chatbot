@@ -570,8 +570,14 @@ async def chat_agent(
         try:
             full_msg = None
             langgraph_config = {"configurable": input_context}
+            full_msg = None
+            langgraph_config = {"configurable": input_context}
+            logger.info(f"Starting stream_messages for thread_id={thread_id}")
             async for msg, metadata in agent.stream_messages(messages, input_context=input_context):
-                if isinstance(msg, AIMessageChunk):
+                # Use string type check for robustness against import differences
+                is_ai_chunk = isinstance(msg, AIMessageChunk) or msg.__class__.__name__ == "AIMessageChunk"
+                
+                if is_ai_chunk:
                     full_msg = msg if not full_msg else full_msg + msg
                     if conf.enable_content_guard and await content_guard.check_with_keywords(full_msg.content[-20:]):
                         logger.warning("Sensitive content detected in stream")
@@ -596,6 +602,8 @@ async def chat_agent(
                     except Exception:
                         pass
 
+            logger.info("Stream loop finished")
+
             if (
                 conf.enable_content_guard
                 and hasattr(full_msg, "content")
@@ -610,8 +618,11 @@ async def chat_agent(
             # After streaming finished, check for interrupts and save messages
 
             # Check for human approval interrupts
+            # Check for human approval interrupts
+            logger.info("Checking interrupts")
             async for chunk in check_and_handle_interrupts(agent, langgraph_config, make_chunk, meta, thread_id):
                 yield chunk
+            logger.info("Interrupts check done")
 
             meta["time_cost"] = asyncio.get_event_loop().time() - start_time
             try:
@@ -625,14 +636,32 @@ async def chat_agent(
                 yield make_chunk(status="agent_state", agent_state=agent_state, meta=meta)
 
             yield make_chunk(status="finished", meta=meta)
+            logger.info("Sent finished chunk")
 
             # Save all messages from LangGraph state
-            await save_messages_from_langgraph_state(
-                agent_instance=agent,
-                thread_id=thread_id,
-                conv_mgr=conv_manager,
-                config_dict=langgraph_config,
-            )
+            # Save all messages from LangGraph state
+            try:
+                await save_messages_from_langgraph_state(
+                    agent_instance=agent,
+                    thread_id=thread_id,
+                    conv_mgr=conv_manager,
+                    config_dict=langgraph_config,
+                )
+            except Exception as e:
+                logger.warning(f"Could not save from LangGraph state: {e}")
+                # Fallback: If no state (e.g. Cache Hit), save manually using full_msg
+                if full_msg and hasattr(full_msg, "content"):
+                    logger.info("Fallback: Saving cached/direct response to DB")
+                    try:
+                        conv_manager.add_message_by_thread_id(
+                            thread_id=thread_id,
+                            role="assistant",
+                            content=full_msg.content,
+                            message_type="text",
+                            extra_metadata={"cached": True}
+                        )
+                    except Exception as ex:
+                        logger.error(f"Error saving fallback message: {ex}")
 
         except (asyncio.CancelledError, ConnectionError) as e:
             # Client chủ động ngắt kết nối, kiểm tra ngắt và lưu nội dung đã tạo một phần

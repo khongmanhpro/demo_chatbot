@@ -46,7 +46,7 @@ class Config(BaseModel):
     enable_web_search: bool = Field(default=False, description="Có bật web search không")
     
     # Semantic Cache (Production feature - ENABLED for testing)
-    enable_semantic_cache: bool = Field(default=True, description="Có bật semantic cache không")
+    enable_semantic_cache: bool = Field(default=False, description="Có bật semantic cache không")
     semantic_cache_similarity_threshold: float = Field(default=0.75, description="Ngưỡng similarity cho cache hit (0-1, tuned for Vietnamese)")
     semantic_cache_ttl_hours: int = Field(default=24, description="Thời gian sống của cache entry (giờ)")
     semantic_cache_max_size: int = Field(default=10000, description="Số lượng cache entries tối đa")
