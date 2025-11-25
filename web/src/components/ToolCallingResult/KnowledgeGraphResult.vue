@@ -1,9 +1,9 @@
 <template>
   <div class="knowledge-graph-result">
     <div class="kg-header">
-      <h4><DeploymentUnitOutlined /> 知识图谱查询结果</h4>
+      <h4><DeploymentUnitOutlined /> Kết quả truy vấn đồ thị tri thức</h4>
       <div class="result-summary">
-        找到 {{ totalNodes }} 个节点, {{ totalRelations }} 个关系
+        Tìm thấy {{ totalNodes }} nút, {{ totalRelations }} quan hệ
       </div>
     </div>
 
@@ -15,7 +15,7 @@
             <a-button
               @click="refreshGraph"
               :loading="isRefreshing"
-              title="重新渲染图谱"
+              title="Vẽ lại đồ thị"
               class="refresh-btn"
             >
               <ReloadOutlined v-if="!isRefreshing" />

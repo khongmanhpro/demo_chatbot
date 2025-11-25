@@ -12,7 +12,7 @@ from src.storage.db.models import Conversation, ConversationStats, Message, Tool
 from src.utils import logger
 from src.utils.datetime_utils import utc_now
 
-# TODO:[未完成]待修改为异步版本
+# TODO:[Chưa hoàn thành]Cần chuyển sang phiên bản async
 
 
 class ConversationManager:

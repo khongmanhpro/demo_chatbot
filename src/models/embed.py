@@ -14,12 +14,12 @@ class BaseEmbeddingModel(ABC):
     def __init__(self, model=None, name=None, dimension=None, url=None, base_url=None, api_key=None):
         """
         Args:
-            model: 模型名称，冗余设计，同name
-            name: 模型名称，冗余设计，同model
-            dimension: 维度
-            url: 请求URL，冗余设计，同base_url
-            base_url: 基础URL，请求URL，冗余设计，同url
-            api_key: 请求API密钥
+            model: Tên model, thiết kế dư thừa, giống name
+            name: Tên model, thiết kế dư thừa, giống model
+            dimension: Số chiều
+            url: URL request, thiết kế dư thừa, giống base_url
+            base_url: URL cơ sở, URL request, thiết kế dư thừa, giống url
+            api_key: API key request
         """
         base_url = base_url or url
         self.model = model or name
@@ -30,20 +30,20 @@ class BaseEmbeddingModel(ABC):
 
     @abstractmethod
     def encode(self, message: list[str] | str) -> list[list[float]]:
-        """同步编码"""
+        """Encode đồng bộ"""
         raise NotImplementedError("Subclasses must implement this method")
 
     def encode_queries(self, queries: list[str] | str) -> list[list[float]]:
-        """等同于encode"""
+        """Tương đương encode"""
         return self.encode(queries)
 
     @abstractmethod
     async def aencode(self, message: list[str] | str) -> list[list[float]]:
-        """异步编码"""
+        """Encode bất đồng bộ"""
         raise NotImplementedError("Subclasses must implement this method")
 
     async def aencode_queries(self, queries: list[str] | str) -> list[list[float]]:
-        """等同于aencode"""
+        """Tương đương aencode"""
         return await self.aencode(queries)
 
     def batch_encode(self, messages: list[str], batch_size: int = 40) -> list[list[float]]:
@@ -91,16 +91,16 @@ class BaseEmbeddingModel(ABC):
 
     async def test_connection(self) -> tuple[bool, str]:
         """
-        测试embedding模型的连接性
+        Kiểm tra kết nối của embedding model
 
         Returns:
             tuple: (success: bool, message: str)
         """
         try:
-            # 使用简单的测试文本
+            # Sử dụng văn bản test đơn giản
             test_text = ["Hello world"]
             await self.aencode(test_text)
-            return True, "连接正常"
+            return True, "Kết nối bình thường"
         except Exception as e:
             error_msg = str(e)
             error_msg += f", maybe you can check the `{self.base_url}` end with /embeddings as examples."
@@ -187,48 +187,48 @@ class OtherEmbedding(BaseEmbeddingModel):
 
 async def test_embedding_model_status(model_id: str) -> dict:
     """
-    测试指定embedding模型的状态
+    Kiểm tra trạng thái của embedding model được chỉ định
 
     Args:
-        model_id: 模型ID，格式为 "provider/model_name"
+        model_id: ID model, định dạng "provider/model_name"
 
     Returns:
-        dict: 包含状态信息的字典
+        dict: Từ điển chứa thông tin trạng thái
     """
     try:
         support_embed_models = config.embed_model_names.keys()
         if model_id not in support_embed_models:
-            return {"model_id": model_id, "status": "unsupported", "message": f"不支持的模型: {model_id}"}
+            return {"model_id": model_id, "status": "unsupported", "message": f"Model không được hỗ trợ: {model_id}"}
 
-        # 选择并创建模型实例
+        # Chọn và tạo instance model
         model = select_embedding_model(model_id)
 
-        # 测试连接
+        # Kiểm tra kết nối
         success, message = await model.test_connection()
 
         return {
             "model_id": model_id,
             "status": "available" if success else "unavailable",
-            "message": message if not success else "连接正常",
+            "message": message if not success else "Kết nối bình thường",
             "dimension": model.dimension,
         }
 
     except Exception as e:
-        logger.warning(f"测试embedding模型状态失败 {model_id}: {e}")
+        logger.warning(f"Lỗi khi kiểm tra trạng thái embedding model {model_id}: {e}")
         return {"model_id": model_id, "status": "error", "message": str(e)}
 
 
 async def test_all_embedding_models_status() -> dict:
     """
-    测试所有支持的embedding模型状态
+    Test trạng thái của tất cả embedding models được hỗ trợ
 
     Returns:
-        dict: 包含所有模型状态的字典
+        dict: Dictionary chứa trạng thái của tất cả models
     """
     support_embed_models = list(config.embed_model_names.keys())
     results = {}
 
-    # 并发测试所有模型
+    # Test song song tất cả models
     tasks = [test_embedding_model_status(model_id) for model_id in support_embed_models]
     model_statuses = await asyncio.gather(*tasks, return_exceptions=True)
 
@@ -254,7 +254,7 @@ def select_embedding_model(model_id):
     if provider == "local":
         raise ValueError("Local embedding model is not supported, please use other embedding models")
 
-    # 获取嵌入模型配置并转换为字典
+    # Lấy cấu hình embedding model và chuyển đổi thành dictionary
     embed_config = config.embed_model_names[model_id].model_dump()
 
     if provider == "ollama":

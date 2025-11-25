@@ -29,16 +29,16 @@ dashboard = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
 
 class UserActivityStats(BaseModel):
-    """用户活跃度统计"""
+    """Thống kê hoạt động người dùng"""
 
     total_users: int
     active_users_24h: int
     active_users_30d: int
-    daily_active_users: list[dict]  # 最近7天每日活跃用户
+    daily_active_users: list[dict]  # Người dùng hoạt động hàng ngày trong 7 ngày gần nhất
 
 
 class ToolCallStats(BaseModel):
-    """工具调用统计"""
+    """Thống kê gọi tool"""
 
     total_calls: int
     successful_calls: int
@@ -46,22 +46,22 @@ class ToolCallStats(BaseModel):
     success_rate: float
     most_used_tools: list[dict]
     tool_error_distribution: dict
-    daily_tool_calls: list[dict]  # 最近7天每日工具调用数
+    daily_tool_calls: list[dict]  # Số lượng gọi tool hàng ngày trong 7 ngày gần nhất
 
 
 class KnowledgeStats(BaseModel):
-    """知识库统计"""
+    """Thống kê knowledge base"""
 
     total_databases: int
     total_files: int
     total_nodes: int
-    total_storage_size: int  # 字节
+    total_storage_size: int  # Byte
     databases_by_type: dict
     file_type_distribution: dict
 
 
 class AgentAnalytics(BaseModel):
-    """AI智能体分析"""
+    """Phân tích AI agent"""
 
     total_agents: int
     agent_conversation_counts: list[dict]
@@ -241,10 +241,10 @@ async def get_user_activity_stats(
             Conversation.user_id == cast(User.id, String),
         )
 
-        # 基础用户统计（排除已删除用户）
+        # Thống kê người dùng cơ bản (loại trừ người dùng đã xóa)
         total_users = db.query(func.count(User.id)).filter(User.is_deleted == 0).scalar() or 0
 
-        # 不同时间段的活跃用户数（基于对话活动，排除已删除用户）
+        # Số người dùng hoạt động trong các khoảng thời gian khác nhau (dựa trên hoạt động conversation, loại trừ người dùng đã xóa)
         active_users_24h = (
             db.query(func.count(distinct(User.id)))
             .select_from(Conversation)
@@ -262,7 +262,7 @@ async def get_user_activity_stats(
             .scalar()
             or 0
         )
-        # 最近7天每日活跃用户（排除已删除用户）
+        # Người dùng hoạt động hàng ngày trong 7 ngày gần nhất (loại trừ người dùng đã xóa)
         daily_active_users = []
         for i in range(7):
             day_start = now - timedelta(days=i + 1)
@@ -283,7 +283,7 @@ async def get_user_activity_stats(
             total_users=total_users,
             active_users_24h=active_users_24h,
             active_users_30d=active_users_30d,
-            daily_active_users=list(reversed(daily_active_users)),  # 按时间正序
+            daily_active_users=list(reversed(daily_active_users)),  # Sắp xếp theo thời gian tăng dần
         )
 
     except Exception as e:
@@ -308,13 +308,13 @@ async def get_tool_call_stats(
 
         now = utc_now()
 
-        # 基础工具调用统计
+        # Thống kê gọi tool cơ bản
         total_calls = db.query(func.count(ToolCall.id)).scalar() or 0
         successful_calls = db.query(func.count(ToolCall.id)).filter(ToolCall.status == "success").scalar() or 0
         failed_calls = total_calls - successful_calls
         success_rate = round((successful_calls / total_calls * 100), 2) if total_calls > 0 else 0
 
-        # 最常用工具
+        # Tool được sử dụng nhiều nhất
         most_used_tools = (
             db.query(ToolCall.tool_name, func.count(ToolCall.id).label("count"))
             .group_by(ToolCall.tool_name)
@@ -324,7 +324,7 @@ async def get_tool_call_stats(
         )
         most_used_tools = [{"tool_name": name, "count": count} for name, count in most_used_tools]
 
-        # 工具错误分布
+        # Phân bố lỗi tool
         tool_errors = (
             db.query(ToolCall.tool_name, func.count(ToolCall.id).label("error_count"))
             .filter(ToolCall.status == "error")
@@ -333,7 +333,7 @@ async def get_tool_call_stats(
         )
         tool_error_distribution = {name: count for name, count in tool_errors}
 
-        # 最近7天每日工具调用数
+        # Số lượng gọi tool hàng ngày trong 7 ngày gần nhất
         daily_tool_calls = []
         for i in range(7):
             day_start = now - timedelta(days=i + 1)
@@ -380,10 +380,10 @@ async def get_knowledge_stats(
         import json
         import os
 
-        # 从知识库管理系统获取数据
+        # Lấy dữ liệu từ hệ thống quản lý knowledge base
         kb_manager = KnowledgeBaseManager(work_dir="/app/saves/knowledge_base_data")
 
-        # 读取全局元数据文件
+        # Đọc file metadata toàn cục
         metadata_file = "/app/saves/knowledge_base_data/global_metadata.json"
         if os.path.exists(metadata_file):
             with open(metadata_file, encoding="utf-8") as f:
@@ -392,62 +392,62 @@ async def get_knowledge_stats(
             databases = global_metadata.get("databases", {})
             total_databases = len(databases)
 
-            # 统计不同类型的知识库
+            # Thống kê các loại knowledge base khác nhau
             databases_by_type = {}
             files_by_type = {}
             total_files = 0
             total_nodes = 0
             total_storage_size = 0
 
-            # 文件类型映射到中文友好名称
+            # Ánh xạ loại file sang tên thân thiện
             file_type_mapping = {
-                "txt": "文本文件",
-                "pdf": "PDF文档",
-                "docx": "Word文档",
-                "doc": "Word文档",
+                "txt": "Text file",
+                "pdf": "PDF document",
+                "docx": "Word document",
+                "doc": "Word document",
                 "md": "Markdown",
-                "html": "HTML网页",
-                "htm": "HTML网页",
-                "json": "JSON数据",
-                "csv": "CSV表格",
-                "xlsx": "Excel表格",
-                "xls": "Excel表格",
+                "html": "HTML page",
+                "htm": "HTML page",
+                "json": "JSON data",
+                "csv": "CSV table",
+                "xlsx": "Excel table",
+                "xls": "Excel table",
                 "pptx": "PowerPoint",
                 "ppt": "PowerPoint",
-                "png": "PNG图片",
-                "jpg": "JPEG图片",
-                "jpeg": "JPEG图片",
-                "gif": "GIF图片",
-                "svg": "SVG图片",
-                "mp4": "MP4视频",
-                "mp3": "MP3音频",
-                "zip": "ZIP压缩包",
-                "rar": "RAR压缩包",
-                "7z": "7Z压缩包",
+                "png": "PNG image",
+                "jpg": "JPEG image",
+                "jpeg": "JPEG image",
+                "gif": "GIF image",
+                "svg": "SVG image",
+                "mp4": "MP4 video",
+                "mp3": "MP3 audio",
+                "zip": "ZIP archive",
+                "rar": "RAR archive",
+                "7z": "7Z archive",
             }
 
-            # 统计文件：改为基于各知识库实现中的 files_meta，更加准确
-            # 注意：部分记录可能来源于 URL，此时无法统计物理大小
+            # Thống kê file: đổi sang dựa trên files_meta trong các implementation knowledge base, chính xác hơn
+            # Lưu ý: Một số bản ghi có thể đến từ URL, lúc này không thể thống kê kích thước vật lý
             for kb_instance in kb_manager.kb_instances.values():
                 files_meta = getattr(kb_instance, "files_meta", {}) or {}
                 total_files += len(files_meta)
 
                 for _fid, finfo in files_meta.items():
                     file_ext = (finfo.get("file_type") or "").lower()
-                    # 统一映射显示名
-                    display_name = file_type_mapping.get(file_ext, file_ext.upper() + "文件" if file_ext else "其他")
+                    # Ánh xạ tên hiển thị thống nhất
+                    display_name = file_type_mapping.get(file_ext, file_ext.upper() + " file" if file_ext else "Other")
                     files_by_type[display_name] = files_by_type.get(display_name, 0) + 1
 
-                    # 估算大小（如果路径存在且是本地文件）
+                    # Ước tính kích thước (nếu đường dẫn tồn tại và là file local)
                     path = finfo.get("path") or ""
                     try:
                         if path and os.path.exists(path) and os.path.isfile(path):
                             total_storage_size += os.path.getsize(path)
                     except Exception:
-                        # 忽略无法访问的路径
+                        # Bỏ qua các đường dẫn không thể truy cập
                         pass
 
-            # 统计知识库类型分布
+            # Thống kê phân bố loại knowledge base
             for kb_id, kb_info in databases.items():
                 kb_type = kb_info.get("kb_type", "unknown")
                 display_type = {
@@ -457,11 +457,11 @@ async def get_knowledge_stats(
                     "milvus": "Milvus",
                     "qdrant": "Qdrant",
                     "elasticsearch": "Elasticsearch",
-                    "unknown": "未知类型",
+                    "unknown": "Unknown type",
                 }.get(kb_type.lower(), kb_type)
                 databases_by_type[display_type] = databases_by_type.get(display_type, 0) + 1
 
-                # 尝试从各个知识库系统获取更详细的统计
+                # Thử lấy thống kê chi tiết hơn từ các hệ thống knowledge base
                 try:
                     kb_instance = kb_manager.get_kb(kb_id)
                     if kb_instance and hasattr(kb_instance, "get_stats"):
@@ -472,7 +472,7 @@ async def get_knowledge_stats(
                     continue
 
         else:
-            # 如果没有元数据文件，返回空数据
+            # Nếu không có file metadata, trả về dữ liệu rỗng
             total_databases = 0
             total_files = 0
             total_nodes = 0
@@ -486,7 +486,7 @@ async def get_knowledge_stats(
             total_nodes=total_nodes,
             total_storage_size=total_storage_size,
             databases_by_type=databases_by_type,
-            file_type_distribution=files_by_type,  # 保持API兼容，但使用新的数据
+            file_type_distribution=files_by_type,  # Giữ tương thích API, nhưng sử dụng dữ liệu mới
         )
 
     except Exception as e:
@@ -509,7 +509,7 @@ async def get_agent_analytics(
     try:
         from src.storage.db.models import Conversation, MessageFeedback, Message, ToolCall
 
-        # 获取所有智能体
+        # Lấy tất cả các agent
         agents = (
             db.query(Conversation.agent_id, func.count(Conversation.id).label("conversation_count"))
             .group_by(Conversation.agent_id)
@@ -519,7 +519,7 @@ async def get_agent_analytics(
         total_agents = len(agents)
         agent_conversation_counts = [{"agent_id": agent_id, "conversation_count": count} for agent_id, count in agents]
 
-        # 智能体满意度统计
+        # Thống kê mức độ hài lòng của agent
         agent_satisfaction = []
         for agent_id, _ in agents:
             total_feedbacks = (
@@ -546,7 +546,7 @@ async def get_agent_analytics(
                 {"agent_id": agent_id, "satisfaction_rate": satisfaction_rate, "total_feedbacks": total_feedbacks}
             )
 
-        # 智能体工具使用统计
+        # Thống kê sử dụng tool của agent
         agent_tool_usage = []
         for agent_id, _ in agents:
             tool_usage_count = (
@@ -560,10 +560,10 @@ async def get_agent_analytics(
 
             agent_tool_usage.append({"agent_id": agent_id, "tool_usage_count": tool_usage_count})
 
-        # 表现最佳的智能体（综合评分）
+        # Agent hoạt động tốt nhất (điểm tổng hợp)
         top_performing_agents = []
         for i, (agent_id, conv_count) in enumerate(agents):
-            # 综合评分 = 对话数权重 + 满意度权重
+            # Điểm tổng hợp = trọng số số lượng conversation + trọng số mức độ hài lòng
             satisfaction_data = next(
                 (s for s in agent_satisfaction if s["agent_id"] == agent_id), {"satisfaction_rate": 0}
             )
@@ -579,7 +579,7 @@ async def get_agent_analytics(
                 }
             )
 
-        # 按评分排序，取前5名
+        # Sắp xếp theo điểm, lấy top 5
         top_performing_agents.sort(key=lambda x: x["score"], reverse=True)
         top_performing_agents = top_performing_agents[:5]
 
@@ -598,7 +598,7 @@ async def get_agent_analytics(
 
 
 # =============================================================================
-# Basic Statistics (保留原有接口)
+# Basic Statistics (Giữ nguyên interface cũ)
 # =============================================================================
 
 
@@ -725,10 +725,10 @@ async def get_all_feedbacks(
 
 
 class TimeSeriesStats(BaseModel):
-    """时间序列统计数据"""
+    """Thống kê dữ liệu time series"""
 
     data: list[dict]  # [{"date": "2024-01-01", "data": {"item1": 50, "item2": 30}, "total": 80}, ...]
-    categories: list[str]  # 所有类别名称
+    categories: list[str]  # Tên tất cả các category
     total_count: int
     average_count: float
     peak_count: int
@@ -746,19 +746,19 @@ async def get_call_timeseries_stats(
     try:
         from src.storage.db.models import Conversation, Message, ToolCall
 
-        # 计算时间范围（使用北京时间 UTC+8）
+        # Tính toán khoảng thời gian (sử dụng giờ Bắc Kinh UTC+8)
         now = utc_now()
         local_now = shanghai_now()
 
         if time_range == "14hours":
             intervals = 14
-            # 包含当前小时：从13小时前开始
+            # Bao gồm giờ hiện tại: bắt đầu từ 13 giờ trước
             start_time = now - timedelta(hours=intervals - 1)
             group_format = func.strftime("%Y-%m-%d %H:00", func.datetime(Message.created_at, "+8 hours"))
             base_local_time = ensure_shanghai(start_time)
         elif time_range == "14weeks":
             intervals = 14
-            # 包含当前周：从13周前开始，并对齐到当周周一 00:00
+            # Bao gồm tuần hiện tại: bắt đầu từ 13 tuần trước, căn chỉnh về thứ Hai 00:00 của tuần đó
             local_start = local_now - timedelta(weeks=intervals - 1)
             local_start = local_start - timedelta(days=local_start.weekday())
             local_start = local_start.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -767,15 +767,15 @@ async def get_call_timeseries_stats(
             base_local_time = local_start
         else:  # 14days (default)
             intervals = 14
-            # 包含当前天：从13天前开始
+            # Bao gồm ngày hiện tại: bắt đầu từ 13 ngày trước
             start_time = now - timedelta(days=intervals - 1)
             group_format = func.strftime("%Y-%m-%d", func.datetime(Message.created_at, "+8 hours"))
             base_local_time = ensure_shanghai(start_time)
 
-        # 根据类型查询数据
+        # Truy vấn dữ liệu theo loại
         if type == "models":
-            # 模型调用统计（基于消息数量，按模型分组）
-            # 从message的extra_metadata中提取模型信息
+            # Thống kê gọi model (dựa trên số lượng message, nhóm theo model)
+            # Trích xuất thông tin model từ extra_metadata của message
             query = (
                 db.query(
                     group_format.label("date"),
@@ -788,8 +788,8 @@ async def get_call_timeseries_stats(
                 .order_by(group_format)
             )
         elif type == "agents":
-            # 智能体调用统计（基于对话更新时间，按智能体分组）
-            # 为对话创建独立的时间格式化器
+            # Thống kê gọi agent (dựa trên thời gian cập nhật conversation, nhóm theo agent)
+            # Tạo time formatter riêng cho conversation
             if time_range == "14hours":
                 conv_group_format = func.strftime("%Y-%m-%d %H:00", func.datetime(Conversation.updated_at, "+8 hours"))
             elif time_range == "14weeks":
@@ -809,8 +809,8 @@ async def get_call_timeseries_stats(
                 .order_by(conv_group_format)
             )
         elif type == "tokens":
-            # Token消耗统计（区分input/output tokens）
-            # 先查询input tokens
+            # Thống kê tiêu thụ Token (phân biệt input/output tokens)
+            # Truy vấn input tokens trước
             from sqlalchemy import literal
 
             input_query = (
@@ -830,7 +830,7 @@ async def get_call_timeseries_stats(
                 .order_by(group_format)
             )
 
-            # 查询output tokens
+            # Truy vấn output tokens
             output_query = (
                 db.query(
                     group_format.label("date"),
@@ -848,13 +848,13 @@ async def get_call_timeseries_stats(
                 .order_by(group_format)
             )
 
-            # 合并两个查询结果
+            # Gộp kết quả hai truy vấn
             input_results = input_query.all()
             output_results = output_query.all()
             results = input_results + output_results
         elif type == "tools":
-            # 工具调用统计（按工具名称分组）
-            # 为工具调用创建独立的时间格式化器
+            # Thống kê gọi tool (nhóm theo tên tool)
+            # Tạo time formatter riêng cho tool call
             if time_range == "14hours":
                 tool_group_format = func.strftime("%Y-%m-%d %H:00", func.datetime(ToolCall.created_at, "+8 hours"))
             elif time_range == "14weeks":
@@ -878,14 +878,14 @@ async def get_call_timeseries_stats(
         if type != "tokens":
             results = query.all()
 
-        # 处理堆叠数据格式
-        # 首先收集所有类别
+        # Xử lý định dạng dữ liệu stacked
+        # Trước tiên thu thập tất cả các category
         categories = set()
         for result in results:
             if hasattr(result, "category") and result.category:
                 categories.add(result.category)
 
-        # 如果没有类别数据，提供默认类别
+        # Nếu không có dữ liệu category, cung cấp category mặc định
         if not categories:
             if type == "models":
                 categories.add("unknown_model")
@@ -898,7 +898,7 @@ async def get_call_timeseries_stats(
 
         categories = sorted(list(categories))
 
-        # 重新组织数据：按时间点分组每个类别的数据
+        # Tổ chức lại dữ liệu: nhóm dữ liệu mỗi category theo điểm thời gian
         time_data = {}
 
         def normalize_week_key(raw_key: str) -> str:
@@ -918,9 +918,9 @@ async def get_call_timeseries_stats(
 
             time_data[date_key][category] = count
 
-        # 填充缺失的时间点（使用北京时间）
+        # Điền các điểm thời gian thiếu (sử dụng giờ Bắc Kinh)
         data = []
-        # 从起始点开始（北京时间）
+        # Bắt đầu từ điểm bắt đầu (giờ Bắc Kinh)
         current_time = base_local_time
 
         if time_range == "14hours":
@@ -939,11 +939,11 @@ async def get_call_timeseries_stats(
             else:
                 date_key = current_time.strftime("%Y-%m-%d")
 
-            # 获取该时间点的数据
+            # Lấy dữ liệu tại điểm thời gian này
             day_data = time_data.get(date_key, {})
             day_total = sum(day_data.values())
 
-            # 确保所有类别都有值（缺失的补0）
+            # Đảm bảo tất cả category đều có giá trị (thiếu thì điền 0)
             for category in categories:
                 if category not in day_data:
                     day_data[category] = 0
@@ -951,14 +951,14 @@ async def get_call_timeseries_stats(
             data.append({"date": date_key, "data": day_data, "total": day_total})
             current_time += delta
 
-        # 计算统计指标
+        # Tính toán các chỉ số thống kê
         if type == "tools":
-            # 对于工具调用，显示所有时间的总数（与ToolStatsComponent保持一致）
+            # Đối với tool call, hiển thị tổng số của tất cả thời gian (giữ nhất quán với ToolStatsComponent)
             from src.storage.db.models import ToolCall
 
             total_count = db.query(func.count(ToolCall.id)).scalar() or 0
         else:
-            # 其他类型使用时间序列数据的总和
+            # Các loại khác sử dụng tổng của dữ liệu time series
             total_count = sum(item["total"] for item in data)
 
         average_count = round(total_count / intervals, 2) if intervals > 0 else 0

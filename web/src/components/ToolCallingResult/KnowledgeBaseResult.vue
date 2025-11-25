@@ -1,9 +1,9 @@
 <template>
   <div class="knowledge-base-result">
     <div class="kb-header">
-      <h4><FileTextOutlined /> 知识库检索结果</h4>
+      <h4><FileTextOutlined /> Kết quả tìm kiếm cơ sở tri thức</h4>
       <div class="result-summary">
-        找到 {{ data.length }} 个相关文档片段，来自 {{ fileGroups.length }} 个文件
+        Tìm thấy {{ data.length }} đoạn tài liệu liên quan, từ {{ fileGroups.length }} file
       </div>
     </div>
 
@@ -44,8 +44,8 @@
             <div class="chunk-summary">
               <span class="chunk-index">#{{ index + 1 }}</span>
               <div class="chunk-scores">
-                <span class="score-item">相似度 {{ (chunk.score * 100).toFixed(0) }}%</span>
-                <span v-if="chunk.rerank_score" class="score-item">重排序 {{ (chunk.rerank_score * 100).toFixed(0) }}%</span>
+                <span class="score-item">Độ tương tự {{ (chunk.score * 100).toFixed(0) }}%</span>
+                <span v-if="chunk.rerank_score" class="score-item">Xếp hạng {{ (chunk.rerank_score * 100).toFixed(0) }}%</span>
               </div>
               <span class="chunk-preview">{{ getPreviewText(chunk.content) }}</span>
               <EyeOutlined class="view-icon" />
@@ -56,13 +56,13 @@
     </div>
 
     <div v-if="data.length === 0" class="no-results">
-      <p>未找到相关知识库内容</p>
+      <p>Không tìm thấy nội dung cơ sở tri thức liên quan</p>
     </div>
 
     <!-- 弹窗展示chunk详细信息 -->
     <a-modal
       v-model:open="modalVisible"
-      :title="`文档片段 #${selectedChunk?.index} - ${selectedChunk?.data?.metadata?.source}`"
+      :title="`Đoạn tài liệu #${selectedChunk?.index} - ${selectedChunk?.data?.metadata?.source}`"
       width="800px"
       :footer="null"
       class="chunk-detail-modal"
@@ -71,7 +71,7 @@
         <div class="detail-header">
           <div class="detail-scores">
             <div class="score-card">
-              <div class="score-label">相似度分数</div>
+              <div class="score-label">Điểm độ tương tự</div>
               <div class="score-value-large">{{ (selectedChunk.data.score * 100).toFixed(1) }}%</div>
               <a-progress
                 :percent="getPercent(selectedChunk.data.score)"
@@ -81,7 +81,7 @@
               />
             </div>
             <div v-if="selectedChunk.data.rerank_score" class="score-card">
-              <div class="score-label">重排序分数</div>
+              <div class="score-label">Điểm xếp hạng</div>
               <div class="score-value-large">{{ (selectedChunk.data.rerank_score * 100).toFixed(1) }}%</div>
               <a-progress
                 :percent="getPercent(selectedChunk.data.rerank_score)"
@@ -97,7 +97,7 @@
         </div>
 
         <div class="detail-content">
-          <h5>文档内容</h5>
+          <h5>Nội dung tài liệu</h5>
           <div class="content-text">{{ selectedChunk.data.content }}</div>
         </div>
       </div>

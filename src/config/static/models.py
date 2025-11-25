@@ -1,53 +1,53 @@
 """
-默认模型配置
+Cấu hình model mặc định
 
-该文件定义了系统支持的所有默认模型配置，包括：
-- 聊天模型（LLM）
-- 嵌入模型（Embedding）
-- 重排序模型（Reranker）
+File này định nghĩa tất cả cấu hình model mặc định mà hệ thống hỗ trợ, bao gồm:
+- Chat model (LLM)
+- Embedding model
+- Reranker model
 """
 
 from pydantic import BaseModel, Field
 
 
 class ChatModelProvider(BaseModel):
-    """聊天模型提供商配置"""
+    """Cấu hình nhà cung cấp chat model"""
 
-    name: str = Field(..., description="提供商显示名称")
-    url: str = Field(..., description="提供商文档或模型列表 URL")
-    base_url: str = Field(..., description="API 基础 URL")
-    default: str = Field(..., description="默认模型名称")
-    env: str = Field(..., description="API Key 环境变量名")
-    models: list[str] = Field(default_factory=list, description="支持的模型列表")
-    custom: bool = Field(default=False, description="是否为自定义供应商")
+    name: str = Field(..., description="Tên hiển thị nhà cung cấp")
+    url: str = Field(..., description="URL tài liệu nhà cung cấp hoặc danh sách model")
+    base_url: str = Field(..., description="API base URL")
+    default: str = Field(..., description="Tên model mặc định")
+    env: str = Field(..., description="Tên biến môi trường API Key")
+    models: list[str] = Field(default_factory=list, description="Danh sách model được hỗ trợ")
+    custom: bool = Field(default=False, description="Có phải nhà cung cấp tùy chỉnh không")
 
 
 class EmbedModelInfo(BaseModel):
-    """嵌入模型配置"""
+    """Cấu hình embedding model"""
 
-    name: str = Field(..., description="模型名称")
-    dimension: int = Field(..., description="向量维度")
-    base_url: str = Field(..., description="API 基础 URL")
-    api_key: str = Field(..., description="API Key 或环境变量名")
+    name: str = Field(..., description="Tên model")
+    dimension: int = Field(..., description="Số chiều vector")
+    base_url: str = Field(..., description="API base URL")
+    api_key: str = Field(..., description="API Key hoặc tên biến môi trường")
 
 
 class RerankerInfo(BaseModel):
-    """重排序模型配置"""
+    """Cấu hình reranker model"""
 
-    name: str = Field(..., description="模型名称")
-    base_url: str = Field(..., description="API 基础 URL")
-    api_key: str = Field(..., description="API Key 或环境变量名")
+    name: str = Field(..., description="Tên model")
+    base_url: str = Field(..., description="API base URL")
+    api_key: str = Field(..., description="API Key hoặc tên biến môi trường")
 
 
 # ============================================================
-# 默认聊天模型配置
+# Cấu hình chat model mặc định
 # ============================================================
 
 DEFAULT_CHAT_MODEL_PROVIDERS: dict[str, ChatModelProvider] = {
     "openai": ChatModelProvider(
         name="OpenAI",
         url="https://platform.openai.com/docs/models",
-        base_url="https://api.openai.com/v1",
+        base_url="https://gpt1.shupremium.com/v1",
         default="gpt-4o-mini",
         env="OPENAI_API_KEY",
         models=["gpt-4", "gpt-4o", "gpt-4o-mini"],
@@ -61,7 +61,7 @@ DEFAULT_CHAT_MODEL_PROVIDERS: dict[str, ChatModelProvider] = {
         models=["deepseek-chat", "deepseek-reasoner"],
     ),
     "zhipu": ChatModelProvider(
-        name="智谱AI (Zhipu)",
+        name="Zhipu AI (Zhipu)",
         url="https://open.bigmodel.cn/dev/api",
         base_url="https://open.bigmodel.cn/api/paas/v4/",
         default="glm-4.5-flash",
@@ -91,7 +91,7 @@ DEFAULT_CHAT_MODEL_PROVIDERS: dict[str, ChatModelProvider] = {
         models=["meta-llama/Llama-3.3-70B-Instruct-Turbo-Free"],
     ),
     "dashscope": ChatModelProvider(
-        name="阿里百炼 (DashScope)",
+        name="Aliyun Bailian (DashScope)",
         url="https://bailian.console.aliyun.com/?switchAgent=10226727&productCode=p_efm#/model-market",
         base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
         default="qwen-max-latest",
@@ -105,7 +105,7 @@ DEFAULT_CHAT_MODEL_PROVIDERS: dict[str, ChatModelProvider] = {
         ],
     ),
     "ark": ChatModelProvider(
-        name="豆包（Ark）",
+        name="Doubao (Ark)",
         url="https://console.volcengine.com/ark/region:ark+cn-beijing/model",
         base_url="https://ark.cn-beijing.volces.com/api/v3",
         default="doubao-seed-1-6-250615",
@@ -130,7 +130,7 @@ DEFAULT_CHAT_MODEL_PROVIDERS: dict[str, ChatModelProvider] = {
         ],
     ),
     # "moonshot": ChatModelProvider(
-    #     name="月之暗面",
+    #     name="Moonshot AI",
     #     url="https://platform.moonshot.cn/docs/overview",
     #     base_url="https://api.moonshot.cn/v1",
     #     default="kimi-latest",
@@ -140,7 +140,7 @@ DEFAULT_CHAT_MODEL_PROVIDERS: dict[str, ChatModelProvider] = {
     #         "kimi-k2-thinking",
     #         "kimi-k2-0905-preview",
     #     ],
-    # ), # 目前适配有问题 Error code: 400 - {'error': {'message': 'Invalid request: function name is invalid, must start with a letter and can contain letters, numbers, underscores, and dashes', 'type': 'invalid_request_error'}}   # noqa: E501
+    # ), # Hiện có vấn đề tương thích Error code: 400 - {'error': {'message': 'Invalid request: function name is invalid, must start with a letter and can contain letters, numbers, underscores, and dashes', 'type': 'invalid_request_error'}}   # noqa: E501
     "modelscope": ChatModelProvider(
         name="ModelScope",
         url="https://www.modelscope.cn/docs/model-service/API-Inference/intro",
@@ -156,7 +156,7 @@ DEFAULT_CHAT_MODEL_PROVIDERS: dict[str, ChatModelProvider] = {
 
 
 # ============================================================
-# 默认嵌入模型配置
+# Cấu hình embedding model mặc định
 # ============================================================
 
 DEFAULT_EMBED_MODELS: dict[str, EmbedModelInfo] = {
@@ -206,7 +206,7 @@ DEFAULT_EMBED_MODELS: dict[str, EmbedModelInfo] = {
 
 
 # ============================================================
-# 默认重排序模型配置
+# Cấu hình reranker model mặc định
 # ============================================================
 
 DEFAULT_RERANKERS: dict[str, RerankerInfo] = {

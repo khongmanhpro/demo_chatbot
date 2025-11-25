@@ -9,11 +9,11 @@
         @change="handleFileChange"
       />
       <Paperclip size="14" />
-      <span>{{ isUploading ? '上传中…' : '添加附件' }}</span>
+      <span>{{ isUploading ? 'Đang tải lên…' : 'Thêm đính kèm' }}</span>
     </label>
 
     <p class="attachment-hint" v-if="limits">
-      支持 {{ extensionsText }}，单文件 ≤ {{ sizeHint }}
+      Hỗ trợ {{ extensionsText }}, mỗi file ≤ {{ sizeHint }}
     </p>
 
     <div class="attachment-list" v-if="attachments.length">
@@ -23,7 +23,7 @@
         <span class="chip-status" :class="`status-${item.status}`">
           {{ statusLabel(item) }}
         </span>
-        <a-tooltip title="移除附件">
+        <a-tooltip title="Xóa đính kèm">
           <a-button
             type="text"
             size="small"
@@ -67,10 +67,10 @@ const sizeHint = computed(() => {
 
 const statusLabel = (item) => {
   if (item.status === 'parsed') {
-    return item.truncated ? '已解析（截断）' : '已解析'
+    return item.truncated ? 'Đã phân tích (cắt bớt)' : 'Đã phân tích'
   }
-  if (item.status === 'failed') return '解析失败'
-  return '处理中'
+  if (item.status === 'failed') return 'Phân tích thất bại'
+  return 'Đang xử lý'
 }
 
 const handleFileChange = (event) => {

@@ -1,6 +1,6 @@
 """
-MinIO 存储客户端
-简化的 MinIO 对象存储操作
+MinIO storage client
+Các thao tác lưu trữ object MinIO đơn giản hóa
 """
 
 import json
@@ -14,13 +14,13 @@ from src.utils import logger
 
 
 class StorageError(Exception):
-    """存储相关异常基类"""
+    """Base class cho các exception liên quan đến storage"""
 
     pass
 
 
 class UploadResult:
-    """简化的上传结果"""
+    """Kết quả upload đơn giản hóa"""
 
     def __init__(self, url: str, bucket_name: str, object_name: str):
         self.url = url
@@ -30,19 +30,19 @@ class UploadResult:
 
 class MinIOClient:
     """
-    简化的 MinIO 客户端类
+    MinIO client class đơn giản hóa
     """
 
     PUBLIC_READ_BUCKETS = {"generated-images", "avatar", "kb-images"}
 
     def __init__(self):
-        """初始化 MinIO 客户端"""
+        """Khởi tạo MinIO client"""
         self.endpoint = os.getenv("MINIO_URI") or "http://milvus-minio:9000"
         self.access_key = os.getenv("MINIO_ACCESS_KEY") or "minioadmin"
         self.secret_key = os.getenv("MINIO_SECRET_KEY") or "minioadmin"
         self._client = None
 
-        # 设置公开访问端点
+        # Thiết lập endpoint truy cập public
         if os.getenv("RUNNING_IN_DOCKER"):
             host_ip = (os.getenv("HOST_IP") or "").strip()
             if not host_ip:
@@ -58,7 +58,7 @@ class MinIOClient:
 
     @property
     def client(self) -> Minio:
-        """获取 MinIO 客户端实例"""
+        """Lấy instance MinIO client"""
         if self._client is None:
             endpoint = self.endpoint
             if "://" in endpoint:
@@ -70,22 +70,22 @@ class MinIOClient:
         return self._client
 
     def ensure_bucket_exists(self, bucket_name: str) -> bool:
-        """确保存储桶存在"""
+        """Đảm bảo bucket tồn tại"""
         try:
             created = False
             if not self.client.bucket_exists(bucket_name):
                 self.client.make_bucket(bucket_name)
                 created = True
-                logger.info(f"存储桶 '{bucket_name}' 已创建")
+                logger.info(f"Bucket '{bucket_name}' đã được tạo")
 
             self._ensure_public_read_access(bucket_name)
 
             if created and bucket_name in self.PUBLIC_READ_BUCKETS:
-                logger.info(f"存储桶 '{bucket_name}' 已配置为公开可读")
+                logger.info(f"Bucket '{bucket_name}' đã được cấu hình để đọc công khai")
 
             return True
         except S3Error as e:
-            logger.error(f"存储桶 '{bucket_name}' 错误: {e}")
+            logger.error(f"Lỗi bucket '{bucket_name}': {e}")
             raise StorageError(f"Error with bucket '{bucket_name}': {e}")
         except StorageError:
             raise
@@ -93,7 +93,7 @@ class MinIOClient:
     def upload_file(
         self, bucket_name: str, object_name: str, data: bytes, content_type: str = "application/octet-stream"
     ) -> UploadResult:
-        """上传文件到 MinIO"""
+        """Upload file lên MinIO"""
         try:
             self.ensure_bucket_exists(bucket_name)
 
@@ -112,28 +112,28 @@ class MinIOClient:
             return UploadResult(url, bucket_name, object_name)
 
         except S3Error as e:
-            error_msg = f"上传文件 '{object_name}' 失败: {e}"
+            error_msg = f"Upload file '{object_name}' thất bại: {e}"
             logger.error(error_msg)
             raise StorageError(error_msg)
 
     def upload_file_from_path(self, bucket_name: str, object_name: str, file_path: str) -> UploadResult:
-        """从文件路径上传文件"""
+        """Upload file từ đường dẫn file"""
         try:
             with open(file_path, "rb") as file_data:
                 data = file_data.read()
 
-            # 猜测内容类型
+            # Đoán content type
             content_type = self._guess_content_type(object_name)
 
             return self.upload_file(bucket_name, object_name, data, content_type)
 
         except FileNotFoundError:
-            raise StorageError(f"文件 '{file_path}' 不存在")
+            raise StorageError(f"File '{file_path}' không tồn tại")
         except Exception as e:
-            raise StorageError(f"从路径上传文件失败: {e}")
+            raise StorageError(f"Upload file từ đường dẫn thất bại: {e}")
 
     def _guess_content_type(self, object_name: str) -> str:
-        """根据文件名猜测 MIME 类型"""
+        """Đoán MIME type dựa trên tên file"""
         ext = object_name.split(".")[-1].lower()
         content_types = {
             "jpg": "image/jpeg",
@@ -150,44 +150,44 @@ class MinIOClient:
         return content_types.get(ext, "application/octet-stream")
 
     def download_file(self, bucket_name: str, object_name: str) -> bytes:
-        """下载文件"""
+        """Download file"""
         try:
             response = self.client.get_object(bucket_name, object_name)
             data = response.read()
             response.close()
-            logger.info(f"成功下载 '{object_name}' 从存储桶 '{bucket_name}'")
+            logger.info(f"Đã download thành công '{object_name}' từ bucket '{bucket_name}'")
             return data
 
         except S3Error as e:
             if "NoSuchKey" in str(e):
-                raise StorageError(f"对象 '{object_name}' 在存储桶 '{bucket_name}' 中不存在")
-            raise StorageError(f"下载文件失败: {e}")
+                raise StorageError(f"Object '{object_name}' không tồn tại trong bucket '{bucket_name}'")
+            raise StorageError(f"Download file thất bại: {e}")
 
     def delete_file(self, bucket_name: str, object_name: str) -> bool:
-        """删除文件"""
+        """Xóa file"""
         try:
             self.client.remove_object(bucket_name, object_name)
-            logger.info(f"成功删除 '{object_name}' 从存储桶 '{bucket_name}'")
+            logger.info(f"Đã xóa thành công '{object_name}' từ bucket '{bucket_name}'")
             return True
 
         except S3Error as e:
             if "NoSuchKey" in str(e):
-                logger.warning(f"要删除的对象 '{object_name}' 不存在")
+                logger.warning(f"Object cần xóa '{object_name}' không tồn tại")
                 return False
-            raise StorageError(f"删除文件失败: {e}")
+            raise StorageError(f"Xóa file thất bại: {e}")
 
     def file_exists(self, bucket_name: str, object_name: str) -> bool:
-        """检查文件是否存在"""
+        """Kiểm tra file có tồn tại không"""
         try:
             self.client.stat_object(bucket_name, object_name)
             return True
         except S3Error as e:
             if "NoSuchKey" in str(e):
                 return False
-            raise StorageError(f"检查文件存在性失败: {e}")
+            raise StorageError(f"Kiểm tra sự tồn tại của file thất bại: {e}")
 
     def _ensure_public_read_access(self, bucket_name: str) -> None:
-        """设置存储桶策略，允许公开读取对象"""
+        """Thiết lập bucket policy, cho phép đọc công khai object"""
         if bucket_name not in self.PUBLIC_READ_BUCKETS:
             return
 
@@ -212,16 +212,16 @@ class MinIOClient:
         try:
             self.client.set_bucket_policy(bucket_name, json.dumps(policy))
         except S3Error as e:
-            logger.warning(f"设置存储桶 '{bucket_name}' 公共读取策略失败: {e}")
-            raise StorageError(f"无法设置存储桶公共访问策略: {e}")
+            logger.warning(f"Thiết lập bucket policy đọc công khai cho '{bucket_name}' thất bại: {e}")
+            raise StorageError(f"Không thể thiết lập bucket policy truy cập công khai: {e}")
 
 
-# 全局客户端实例
+# Instance client toàn cục
 _default_client = None
 
 
 def get_minio_client() -> MinIOClient:
-    """获取 MinIO 客户端实例"""
+    """Lấy instance MinIO client"""
     global _default_client
     if _default_client is None:
         _default_client = MinIOClient()
@@ -230,14 +230,14 @@ def get_minio_client() -> MinIOClient:
 
 def upload_image_to_minio(bucket_name: str, data: bytes, file_extension: str = "jpg") -> str:
     """
-    上传图片到 MinIO（保持向后兼容）
+    Upload hình ảnh lên MinIO (giữ tương thích ngược)
 
     Args:
-        data: 图片数据
-        file_extension: 文件扩展名
+        data: Dữ liệu hình ảnh
+        file_extension: Phần mở rộng file
 
     Returns:
-        str: 图片访问 URL
+        str: URL truy cập hình ảnh
     """
     client = get_minio_client()
     file_name = f"{uuid.uuid4()}.{file_extension}"

@@ -20,28 +20,28 @@
 
     <div class="right-panel" :style="{ width: (100 - leftPanelWidth) + '%', display: store.state.rightPanelVisible ? 'flex' : 'none' }">
       <a-tabs v-model:activeKey="activeTab" class="knowledge-tabs" :tabBarStyle="{ margin: 0, padding: '0 16px' }">
-        <a-tab-pane key="graph" tab="知识图谱" v-if="isGraphSupported">
+        <a-tab-pane key="graph" tab="Sơ đồ tri thức" v-if="isGraphSupported">
           <KnowledgeGraphSection
             :visible="true"
             :active="activeTab === 'graph'"
             @toggle-visible="() => {}"
           />
         </a-tab-pane>
-        <a-tab-pane key="query" tab="检索测试">
+        <a-tab-pane key="query" tab="Kiểm tra truy xuất">
           <QuerySection
             ref="querySectionRef"
             :visible="true"
             @toggle-visible="() => {}"
           />
         </a-tab-pane>
-        <a-tab-pane key="mindmap" tab="知识导图">
+        <a-tab-pane key="mindmap" tab="Bản đồ tư duy">
           <MindMapSection
             v-if="databaseId"
             :database-id="databaseId"
             ref="mindmapSectionRef"
           />
         </a-tab-pane>
-        <a-tab-pane key="config" tab="检索配置">
+        <a-tab-pane key="config" tab="Cấu hình truy xuất">
           <SearchConfigTab :database-id="databaseId" />
         </a-tab-pane>
       </a-tabs>
@@ -69,19 +69,19 @@ const store = useDatabaseStore();
 const databaseId = computed(() => store.databaseId);
 const database = computed(() => store.database);
 const state = computed(() => store.state);
-// 计算属性：是否支持知识图谱
+// Computed property: Có hỗ trợ sơ đồ tri thức không
 const isGraphSupported = computed(() => {
   const kbType = database.value.kb_type?.toLowerCase();
   return kbType === 'lightrag';
 });
 
-// Tab 切换逻辑 - 智能默认
+// Logic chuyển Tab - Mặc định thông minh
 const activeTab = ref('query');
 
-// 思维导图引用
+// Tham chiếu bản đồ tư duy
 const mindmapSectionRef = ref(null);
 
-// 查询区域引用
+// Tham chiếu khu vực truy vấn
 const querySectionRef = ref(null);
 
 
@@ -96,7 +96,7 @@ const resetGraphStats = () => {
 };
 
 
-// LightRAG 默认展示知识图谱
+// LightRAG mặc định hiển thị sơ đồ tri thức
 watch(
   () => [databaseId.value, isGraphSupported.value],
   ([newDbId, supported], oldValue = []) => {
@@ -124,28 +124,28 @@ watch(
   { immediate: true }
 );
 
-// 切换右侧面板显示/隐藏
+// Chuyển đổi hiển thị/ẩn bảng bên phải
 const toggleRightPanel = () => {
   store.state.rightPanelVisible = !store.state.rightPanelVisible;
 };
 
-// 拖拽调整大小（仅水平方向）
+// Kéo để điều chỉnh kích thước (chỉ theo chiều ngang)
 const leftPanelWidth = ref(50);
 const isDragging = ref(false);
 const resizeHandle = ref(null);
 
-// 添加文件弹窗
+// Popup thêm file
 const addFilesModalVisible = ref(false);
 
-// 标记是否是初次加载
+// Đánh dấu lần tải đầu tiên
 const isInitialLoad = ref(true);
 
-// 显示添加文件弹窗
+// Hiển thị popup thêm file
 const showAddFilesModal = () => {
   addFilesModalVisible.value = true;
 };
 
-// 重置文件选中状态
+// Đặt lại trạng thái chọn file
 const resetFileSelectionState = () => {
   store.selectedRowKeys = [];
   store.selectedFile = null;
@@ -153,7 +153,7 @@ const resetFileSelectionState = () => {
 };
 
 watch(() => route.params.database_id, async (newId, oldId) => {
-    // 切换知识库时，标记为初次加载
+    // Khi chuyển kho kiến thức, đánh dấu là tải lần đầu
     isInitialLoad.value = true;
     
     store.databaseId = newId;
@@ -166,7 +166,7 @@ watch(() => route.params.database_id, async (newId, oldId) => {
   { immediate: true }
 );
 
-// 监听文件列表变化，自动更新思维导图和生成示例问题
+// Theo dõi thay đổi danh sách file, tự động cập nhật bản đồ tư duy và tạo câu hỏi mẫu
 const previousFileCount = ref(0);
 
 watch(
@@ -177,62 +177,62 @@ watch(
     const newFileCount = Object.keys(newFiles).length;
     const oldFileCount = previousFileCount.value;
     
-    // 首次加载时，只更新计数，不触发任何操作
+    // Khi tải lần đầu, chỉ cập nhật số lượng, không kích hoạt thao tác nào
     if (isInitialLoad.value) {
       previousFileCount.value = newFileCount;
       isInitialLoad.value = false;
       return;
     }
     
-    // 如果文件数量发生变化（增加或减少），都重新生成问题和思维导图
+    // Nếu số lượng file thay đổi (tăng hoặc giảm), tạo lại câu hỏi và bản đồ tư duy
     if (newFileCount !== oldFileCount) {
-      const changeType = newFileCount > oldFileCount ? '增加' : '减少';
-      console.log(`文件数量从 ${oldFileCount} ${changeType}到 ${newFileCount}，准备重新生成问题和思维导图`);
+      const changeType = newFileCount > oldFileCount ? 'Tăng' : 'Giảm';
+      console.log(`Số lượng file từ ${oldFileCount} ${changeType} đến ${newFileCount}, chuẩn bị tạo lại câu hỏi và bản đồ tư duy`);
       
-      // 只要有文件，就重新生成思维导图（无论增加还是减少）
+      // Chỉ cần có file, tạo lại bản đồ tư duy (bất kể tăng hay giảm)
       if (newFileCount > 0) {
         setTimeout(() => {
           if (mindmapSectionRef.value) {
             if (oldFileCount === 0) {
-              // 首次添加文件，生成思维导图
-              console.log('首次添加文件，生成思维导图');
+              // Thêm file lần đầu, tạo bản đồ tư duy
+              console.log('Thêm file lần đầu, tạo bản đồ tư duy');
               mindmapSectionRef.value.generateMindmap();
             } else {
-              // 文件数量变化（增加或减少），重新生成思维导图
-              console.log(`文件数量变化，重新生成思维导图`);
+              // Số lượng file thay đổi (tăng hoặc giảm), tạo lại bản đồ tư duy
+              console.log(`Số lượng file thay đổi, tạo lại bản đồ tư duy`);
               mindmapSectionRef.value.refreshMindmap();
             }
           }
-        }, 2000); // 等待2秒让后端处理完成
+        }, 2000); // Chờ 2 giây để backend xử lý xong
       } else {
-        // 如果文件数量变为0，清空思维导图（如果需要的话）
-        console.log('文件数量为0，思维导图将自动清空');
+        // Nếu số lượng file về 0, xóa bản đồ tư duy (nếu cần)
+        console.log('Số lượng file là 0, bản đồ tư duy sẽ tự động xóa');
       }
       
-      // 只要有文件，就重新生成问题（无论之前是否有问题）
+      // Chỉ cần có file, tạo lại câu hỏi (bất kể trước đó có câu hỏi hay không)
       if (newFileCount > 0) {
         setTimeout(async () => {
-          console.log('文件数量变化，检查是否需要生成问题，querySectionRef:', querySectionRef.value);
+          console.log('Số lượng file thay đổi, kiểm tra xem có cần tạo câu hỏi không, querySectionRef:', querySectionRef.value);
           if (querySectionRef.value) {
-            console.log('开始重新生成问题...');
+            console.log('Bắt đầu tạo lại câu hỏi...');
             await querySectionRef.value.generateSampleQuestions(true);
           } else {
-            console.warn('querySectionRef 未准备好，稍后重试');
-            // 如果组件还没准备好，再等一会儿
+            console.warn('querySectionRef chưa sẵn sàng, thử lại sau');
+            // Nếu component chưa sẵn sàng, đợi thêm một chút
             setTimeout(async () => {
               if (querySectionRef.value) {
-                console.log('延迟后开始生成问题...');
+                console.log('Bắt đầu tạo câu hỏi sau khi trễ...');
                 await querySectionRef.value.generateSampleQuestions(true);
               }
             }, 2000);
           }
-        }, 3000); // 等待3秒让后端处理完成
+        }, 3000); // Chờ 3 giây để backend xử lý xong
       } else {
-        // 如果文件数量变为0，清空问题列表
-        console.log('文件数量为0，清空问题列表');
+        // Nếu số lượng file về 0, xóa danh sách câu hỏi
+        console.log('Số lượng file là 0, xóa danh sách câu hỏi');
         setTimeout(() => {
           if (querySectionRef.value) {
-            // 清空问题列表
+            // Xóa danh sách câu hỏi
             querySectionRef.value.clearQuestions();
           }
         }, 1000);
@@ -244,20 +244,20 @@ watch(
   { deep: true }
 );
 
-// 组件挂载时启动示例轮播
+// Khởi động luân chuyển ví dụ khi mount component
 onMounted(() => {
   store.databaseId = route.params.database_id;
   resetFileSelectionState();
   store.getDatabaseInfo();
   store.startAutoRefresh();
 
-  // 添加拖拽事件监听（仅水平方向）
+  // Thêm lắng nghe sự kiện kéo (chỉ theo chiều ngang)
   if (resizeHandle.value) {
     resizeHandle.value.addEventListener('mousedown', handleMouseDown);
   }
 });
 
-// 组件卸载时停止示例轮播
+// Dừng luân chuyển ví dụ khi unmount component
 onUnmounted(() => {
   store.stopAutoRefresh();
   if (resizeHandle.value) {
@@ -267,7 +267,7 @@ onUnmounted(() => {
   document.removeEventListener('mouseup', handleMouseUp);
 });
 
-// 拖拽调整大小功能
+// Chức năng kéo điều chỉnh kích thước
 const handleMouseDown = () => {
   isDragging.value = true;
   document.addEventListener('mousemove', handleMouseMove);
@@ -374,7 +374,7 @@ const handleMouseUp = () => {
   }
 }
 
-/* Tab 样式 */
+/* Style Tab */
 .knowledge-tabs {
   height: 100%;
   display: flex;
@@ -434,7 +434,7 @@ const handleMouseUp = () => {
 </style>
 
 <style lang="less">
-/* 全局样式作为备用方案 */
+/* Style toàn cục làm phương án dự phòng */
 .ant-popover .query-params-compact {
   width: 220px;
 }

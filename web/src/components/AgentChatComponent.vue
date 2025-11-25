@@ -39,11 +39,11 @@
           >
             <LoaderCircle v-if="chatUIStore.creatingNewChat" class="nav-btn-icon loading-icon" size="18"/>
             <MessageCirclePlus v-else class="nav-btn-icon"  size="18"/>
-            <span class="text" :class="{'hide-text': isMediumContainer}">新对话</span>
+            <span class="text" :class="{'hide-text': isMediumContainer}">Cuộc trò chuyện mới</span>
           </div>
         </div>
         <div class="header__right">
-          <!-- AgentState 显示按钮 - 只在智能体支持 todo 或 files 能力时显示 -->
+          <!-- Nút hiển thị AgentState - chỉ hiển thị khi agent hỗ trợ khả năng todo hoặc files -->
           <AgentPopover
             v-if="hasAgentStateContent"
             v-model:visible="agentStatePopoverVisible"
@@ -53,10 +53,10 @@
             <div
               class="agent-nav-btn agent-state-btn"
               :class="{ 'has-content': hasAgentStateContent }"
-              :title="hasAgentStateContent ? '查看工作状态' : '暂无工作状态'"
+              :title="hasAgentStateContent ? 'Xem trạng thái công việc' : 'Chưa có trạng thái công việc'"
             >
               <Layers class="nav-btn-icon" size="18"/>
-              <span v-if="hasAgentStateContent" class="text">状态({{ totalAgentStateItems }})</span>
+              <span v-if="hasAgentStateContent" class="text">Trạng thái({{ totalAgentStateItems }})</span>
             </div>
           </AgentPopover>
           <!-- <div class="nav-btn" @click="shareChat" v-if="currentChatId && currentAgent">
@@ -69,17 +69,17 @@
         </div>
       </div>
 
-      <!-- 加载状态：加载消息 -->
+      <!-- Trạng thái tải: đang tải tin nhắn -->
       <div v-if="isLoadingMessages" class="chat-loading">
         <div class="loading-spinner"></div>
-        <span>正在加载消息...</span>
+        <span>Đang tải tin nhắn...</span>
       </div>
 
       <div v-else-if="!conversations.length" class="chat-examples">
         <div style="margin-bottom: 150px"></div>
-        <h1>您好，我是{{ currentAgentName }}！</h1>
-        <!-- <h1>{{ currentAgent ? currentAgent.name : '请选择一个智能体开始对话' }}</h1>
-        <p>{{ currentAgent ? currentAgent.description : '不同的智能体有不同的专长和能力' }}</p> -->
+        <h1>Xin chào, tôi là {{ currentAgentName }}！</h1>
+        <!-- <h1>{{ currentAgent ? currentAgent.name : 'Vui lòng chọn một agent để bắt đầu cuộc trò chuyện' }}</h1>
+        <p>{{ currentAgent ? currentAgent.description : 'Mỗi agent có chuyên môn và khả năng khác nhau' }}</p> -->
 
         <div class="inputer-init">
           <MessageInputComponent
@@ -88,7 +88,7 @@
             :is-loading="isProcessing"
             :disabled="!currentAgent"
             :send-button-disabled="(!userInput || !currentAgent) && !isProcessing"
-            placeholder="输入问题..."
+            placeholder="Nhập câu hỏi..."
             @send="handleSendOrStop"
             @keydown="handleKeyDown"
           >
@@ -118,9 +118,9 @@
             </template>
           </MessageInputComponent>
 
-          <!-- 示例问题 -->
+          <!-- Câu hỏi mẫu -->
           <div class="example-questions" v-if="exampleQuestions.length > 0">
-            <div class="example-title">或试试这些问题：</div>
+            <div class="example-title">Hoặc thử các câu hỏi này：</div>
             <div class="example-chips">
               <div
                 v-for="question in exampleQuestions"
@@ -145,7 +145,7 @@
             @retry="retryMessage(message)"
           >
           </AgentMessageComponent>
-          <!-- 显示对话最后一个消息使用的模型 -->
+          <!-- Hiển thị model được sử dụng cho tin nhắn cuối cùng của cuộc trò chuyện -->
           <RefsComponent
             v-if="shouldShowRefs(conv)"
             :message="getLastMessage(conv)"
@@ -154,7 +154,7 @@
           />
         </div>
 
-        <!-- 生成中的加载状态 - 增强条件支持主聊天和resume流程 -->
+        <!-- Trạng thái tải khi đang tạo - tăng cường điều kiện hỗ trợ luồng chat chính và resume -->
         <div class="generating-status" v-if="isProcessing && conversations.length > 0">
           <div class="generating-indicator">
             <div class="loading-dots">
@@ -162,12 +162,12 @@
               <div></div>
               <div></div>
             </div>
-            <span class="generating-text">正在生成回复...</span>
+            <span class="generating-text">Đang tạo phản hồi...</span>
           </div>
         </div>
       </div>
       <div class="bottom">
-        <!-- 人工审批弹窗 - 放在输入框上方 -->
+        <!-- Modal phê duyệt thủ công - đặt phía trên ô nhập -->
         <HumanApprovalModal
           :visible="approvalState.showModal"
           :question="approvalState.question"
@@ -183,7 +183,7 @@
             :is-loading="isProcessing"
             :disabled="!currentAgent"
             :send-button-disabled="(!userInput || !currentAgent) && !isProcessing"
-            placeholder="输入问题..."
+            placeholder="Nhập câu hỏi..."
             @send="handleSendOrStop"
             @keydown="handleKeyDown"
           >
@@ -213,7 +213,7 @@
             </template>
           </MessageInputComponent>
           <div class="bottom-actions">
-            <p class="note">请注意辨别内容的可靠性</p>
+            <p class="note">Vui lòng chú ý phân biệt độ tin cậy của nội dung</p>
           </div>
         </div>
       </div>
@@ -266,7 +266,7 @@ const {
 // ==================== LOCAL CHAT & UI STATE ====================
 const userInput = ref('');
 
-// 从智能体元数据获取示例问题
+// Lấy câu hỏi mẫu từ metadata của agent
 const exampleQuestions = computed(() => {
   const agentId = currentAgentId.value;
   let examples = [];
@@ -288,18 +288,18 @@ const createOnGoingConvState = () => ({
   toolCallBuffers: {}
 });
 
-// 业务状态（保留在组件本地）
+// Trạng thái nghiệp vụ (giữ trong component local)
 const chatState = reactive({
   currentThreadId: null,
-  // 以threadId为键的线程状态
+  // Trạng thái thread với threadId làm key
   threadStates: {}
 });
 
-// 组件级别的线程和消息状态
+// Trạng thái thread và message ở cấp component
 const threads = ref([]);
 const threadMessages = ref({});
 
-// 本地 UI 状态（仅在本组件使用）
+// Trạng thái UI local (chỉ sử dụng trong component này)
 const localUIState = reactive({
   isInitialRender: true,
   containerWidth: 0,
@@ -311,7 +311,7 @@ const attachmentState = reactive({
   isUploading: false,
 })
 
-// AgentState Popover 状态
+// Trạng thái AgentState Popover
 const agentStatePopoverVisible = ref(false);
 
 // ==================== COMPUTED PROPERTIES ====================
@@ -327,9 +327,9 @@ const currentAgentName = computed(() => {
   const agentId = currentAgentId.value;
   if (agentId && agents.value && agents.value.length > 0) {
     const agent = agents.value.find(a => a.id === agentId);
-    return agent ? agent.name : '智能体';
+    return agent ? agent.name : 'Trợ lý';
   }
-  return '智能体';
+  return 'Trợ lý';
 });
 
 const currentAgent = computed(() => {
@@ -348,7 +348,7 @@ const currentAttachments = computed(() => {
   return attachmentState.itemsByThread[currentChatId.value] || [];
 });
 
-// 检查当前智能体是否支持文件上传
+// Kiểm tra agent hiện tại có hỗ trợ tải lên file không
 const supportsFileUpload = computed(() => {
   if (!currentAgent.value) return false;
   const capabilities = currentAgent.value.capabilities || [];
@@ -366,7 +366,7 @@ const supportsFiles = computed(() => {
   return capabilities.includes('files');
 });
 
-// AgentState 相关计算属性
+// Thuộc tính tính toán liên quan đến AgentState
 const currentAgentState = computed(() => {
   return currentChatId.value ? getThreadState(currentChatId.value)?.agentState || null : null;
 });
@@ -398,7 +398,7 @@ const totalAgentStateItems = computed(() => {
 
 const currentThreadMessages = computed(() => threadMessages.value[currentChatId.value] || []);
 
-// 计算是否显示Refs组件的条件
+// Tính toán điều kiện có hiển thị component Refs không
 const shouldShowRefs = computed(() => {
   return (conv) => {
     return getLastMessage(conv) &&
@@ -410,7 +410,7 @@ const shouldShowRefs = computed(() => {
   };
 });
 
-// 当前线程状态的computed属性
+// Thuộc tính computed của trạng thái thread hiện tại
 const currentThreadState = computed(() => {
   return getThreadState(currentChatId.value);
 });
@@ -429,7 +429,7 @@ const conversations = computed(() => {
   const historyConvs = MessageProcessor.convertServerHistoryToMessages(currentThreadMessages.value);
   const threadState = currentThreadState.value;
 
-  // 如果有进行中的消息且线程状态显示正在流式处理，添加进行中的对话
+  // Nếu có tin nhắn đang xử lý và trạng thái thread hiển thị đang stream, thêm cuộc trò chuyện đang xử lý
   if (onGoingConvMessages.value.length > 0 && threadState?.isStreaming) {
     const onGoingConv = {
       messages: onGoingConvMessages.value,
@@ -438,7 +438,7 @@ const conversations = computed(() => {
     return [...historyConvs, onGoingConv];
   }
 
-  // 即使流式结束，如果历史记录为空但还有消息没有完全同步，也保持显示
+  // Ngay cả khi stream kết thúc, nếu lịch sử trống nhưng vẫn còn tin nhắn chưa đồng bộ hoàn toàn, vẫn giữ hiển thị
   if (historyConvs.length === 0 && onGoingConvMessages.value.length > 0 && !threadState?.isStreaming) {
     const finalConv = {
       messages: onGoingConvMessages.value,
@@ -489,12 +489,12 @@ onMounted(() => {
 onUnmounted(() => {
   if (resizeObserver) resizeObserver.disconnect();
   scrollController.cleanup();
-    // 清理所有线程状态
+    // Xóa tất cả trạng thái thread
   resetOnGoingConv();
 });
 
 // ==================== THREAD STATE MANAGEMENT ====================
-// 获取指定线程的状态，如果不存在则创建
+// Lấy trạng thái của thread được chỉ định, nếu không tồn tại thì tạo mới
 const getThreadState = (threadId) => {
   if (!threadId) return null;
   if (!chatState.threadStates[threadId]) {
@@ -502,13 +502,13 @@ const getThreadState = (threadId) => {
       isStreaming: false,
       streamAbortController: null,
       onGoingConv: createOnGoingConvState(),
-      agentState: null  // 添加 agentState 字段
+      agentState: null  // Thêm trường agentState
     };
   }
   return chatState.threadStates[threadId];
 };
 
-// 清理指定线程的状态
+// Xóa trạng thái của thread được chỉ định
 const cleanupThreadState = (threadId) => {
   if (!threadId) return;
   const threadState = chatState.threadStates[threadId];
@@ -524,16 +524,16 @@ const cleanupThreadState = (threadId) => {
 const resetOnGoingConv = (threadId = null, preserveMessages = false) => {
   console.log('🔄 [RESET] Resetting on going conversation:', threadId, preserveMessages);
   if (threadId) {
-    // 清理指定线程的状态
+    // Xóa trạng thái của thread được chỉ định
     const threadState = getThreadState(threadId);
     if (threadState) {
       if (threadState.streamAbortController) {
         threadState.streamAbortController.abort();
         threadState.streamAbortController = null;
       }
-      // 如果指定要保留消息，则延迟清空
+      // Nếu chỉ định giữ lại tin nhắn, thì trì hoãn xóa
       if (preserveMessages) {
-        // 延迟清空消息，给历史记录加载足够时间
+        // Trì hoãn xóa tin nhắn, cho lịch sử đủ thời gian tải
         setTimeout(() => {
           if (threadState.onGoingConv) {
       threadState.onGoingConv = createOnGoingConvState();
@@ -544,7 +544,7 @@ const resetOnGoingConv = (threadId = null, preserveMessages = false) => {
       }
     }
   } else {
-    // 清理当前线程或所有线程的状态
+    // Xóa trạng thái của thread hiện tại hoặc tất cả thread
     const targetThreadId = currentChatId.value;
     if (targetThreadId) {
       const threadState = getThreadState(targetThreadId);
@@ -564,7 +564,7 @@ const resetOnGoingConv = (threadId = null, preserveMessages = false) => {
         }
       }
     } else {
-      // 如果没有当前线程，清理所有线程状态
+      // Nếu không có thread hiện tại, xóa tất cả trạng thái thread
       Object.keys(chatState.threadStates).forEach(tid => {
         cleanupThreadState(tid);
       });
@@ -609,7 +609,7 @@ const _processStreamChunk = (chunk, threadId) => {
       resetOnGoingConv(threadId);
       return true;
     case 'human_approval_required':
-      // 使用审批 composable 处理审批请求
+      // Sử dụng composable phê duyệt để xử lý yêu cầu phê duyệt
       return processApprovalInStream(chunk, threadId, currentAgentId.value);
     case 'agent_state':
       if ((supportsTodo.value || supportsFiles.value) && chunk.agent_state) {
@@ -622,7 +622,7 @@ const _processStreamChunk = (chunk, threadId) => {
       }
       return false;
     case 'finished':
-      // 先标记流式结束，但保持消息显示直到历史记录加载完成
+      // Đánh dấu stream kết thúc trước, nhưng giữ tin nhắn hiển thị cho đến khi lịch sử tải xong
       if (threadState) {
         threadState.isStreaming = false;
         if ((supportsTodo.value || supportsFiles.value) && threadState.agentState) {
@@ -633,19 +633,19 @@ const _processStreamChunk = (chunk, threadId) => {
           });
         }
       }
-      // 异步加载历史记录，保持当前消息显示直到历史记录加载完成
+      // Tải lịch sử bất đồng bộ, giữ tin nhắn hiện tại hiển thị cho đến khi lịch sử tải xong
       fetchThreadMessages({ agentId: currentAgentId.value, threadId: threadId })
         .finally(() => {
-          // 历史记录加载完成后，安全地清空当前进行中的对话
+          // Sau khi lịch sử tải xong, xóa an toàn cuộc trò chuyện đang xử lý hiện tại
           resetOnGoingConv(threadId, true);
         });
       return true;
     case 'interrupted':
-      // 中断状态，刷新消息历史
+      // Trạng thái bị gián đoạn, làm mới lịch sử tin nhắn
       if (threadState) {
         threadState.isStreaming = false;
       }
-      // 如果有 message 字段，显示提示（例如：敏感内容检测）
+      // Nếu có trường message, hiển thị thông báo (ví dụ: phát hiện nội dung nhạy cảm)
       if (chunkMessage) {
         message.info(chunkMessage);
       }
@@ -659,8 +659,8 @@ const _processStreamChunk = (chunk, threadId) => {
   return false;
 };
 
-// ==================== 线程管理方法 ====================
-// 获取当前智能体的线程列表
+// ==================== Phương thức quản lý thread ====================
+// Lấy danh sách thread của agent hiện tại
 const fetchThreads = async (agentId = null) => {
   const targetAgentId = agentId || currentAgentId.value;
   if (!targetAgentId) return;
@@ -684,8 +684,8 @@ const fetchThreads = async (agentId = null) => {
   }
 };
 
-// 创建新线程
-const createThread = async (agentId, title = '新的对话') => {
+// Tạo thread mới
+const createThread = async (agentId, title = 'Cuộc trò chuyện mới') => {
   if (!agentId) return null;
 
   chatState.isCreatingThread = true;
@@ -706,7 +706,7 @@ const createThread = async (agentId, title = '新的对话') => {
   }
 };
 
-// 删除线程
+// Xóa thread
 const deleteThread = async (threadId) => {
   if (!threadId) return;
 
@@ -729,7 +729,7 @@ const deleteThread = async (threadId) => {
   }
 };
 
-// 更新线程标题
+// Cập nhật tiêu đề thread
 const updateThread = async (threadId, title) => {
   if (!threadId || !title) return;
 
@@ -749,11 +749,11 @@ const updateThread = async (threadId, title) => {
   }
 };
 
-// 获取线程消息
+// Lấy tin nhắn của thread
 const fetchThreadMessages = async ({ agentId, threadId, delay = 0 }) => {
   if (!threadId || !agentId) return;
 
-  // 如果指定了延迟，等待指定时间（用于确保后端数据库事务提交）
+  // Nếu chỉ định delay, đợi thời gian được chỉ định (để đảm bảo transaction database backend được commit)
   if (delay > 0) {
     await new Promise(resolve => setTimeout(resolve, delay));
   }
@@ -794,28 +794,28 @@ const loadThreadAttachments = async (threadId, { silent = false } = {}) => {
   }
 };
 
-const ensureActiveThread = async (title = '新的对话') => {
+const ensureActiveThread = async (title = 'Cuộc trò chuyện mới') => {
   if (currentChatId.value) return currentChatId.value;
   try {
-    const newThread = await createThread(currentAgentId.value, title || '新的对话');
+    const newThread = await createThread(currentAgentId.value, title || 'Cuộc trò chuyện mới');
     if (newThread) {
       chatState.currentThreadId = newThread.id;
       return newThread.id;
     }
   } catch (error) {
-    // createThread 已处理错误提示
+    // createThread đã xử lý thông báo lỗi
   }
   return null;
 };
 
 const handleAttachmentUpload = async (files) => {
   if (!files?.length) return;
-  if (!AgentValidator.validateAgentIdWithError(currentAgentId.value, '上传附件', handleValidationError)) return;
+  if (!AgentValidator.validateAgentIdWithError(currentAgentId.value, 'Tải lên tệp đính kèm', handleValidationError)) return;
 
-  const preferredTitle = files[0]?.name || '新的对话';
+  const preferredTitle = files[0]?.name || 'Cuộc trò chuyện mới';
   const threadId = await ensureActiveThread(preferredTitle);
   if (!threadId) {
-    message.error('创建对话失败，无法上传附件');
+    message.error('Tạo cuộc trò chuyện thất bại, không thể tải lên tệp đính kèm');
     return;
   }
 
@@ -823,7 +823,7 @@ const handleAttachmentUpload = async (files) => {
   try {
     for (const file of files) {
       await threadApi.uploadThreadAttachment(threadId, file);
-      message.success(`${file.name} 上传成功`);
+      message.success(`${file.name} tải lên thành công`);
     }
     await loadThreadAttachments(threadId, { silent: true });
   } catch (error) {
@@ -838,39 +838,39 @@ const handleAttachmentRemove = async (fileId) => {
   try {
     await threadApi.deleteThreadAttachment(currentChatId.value, fileId);
     await loadThreadAttachments(currentChatId.value, { silent: true });
-    message.success('附件已删除');
+    message.success('Tệp đính kèm đã được xóa');
   } catch (error) {
     handleChatError(error, 'delete');
   }
 };
 
-// 处理图片上传
+// Xử lý tải lên ảnh
 const handleImageUpload = (imageData) => {
   if (imageData && imageData.success) {
     currentImage.value = imageData;
   }
 };
 
-// 处理图片移除
+// Xử lý xóa ảnh
 const handleImageRemoved = () => {
   currentImage.value = null;
 };
 
-// 处理图片上传成功，关闭选项面板
+// Xử lý khi tải ảnh thành công, đóng panel tùy chọn
 const handleImageUploadSuccess = () => {
   if (messageInputRef.value) {
     messageInputRef.value.closeOptions();
   }
 };
 
-// ==================== 审批功能管理 ====================
+// ==================== Quản lý chức năng phê duyệt ====================
 const { approvalState, handleApproval, processApprovalInStream } = useApproval({
   getThreadState,
   resetOnGoingConv,
   fetchThreadMessages
 });
 
-// 发送消息并处理流式响应
+// Gửi tin nhắn và xử lý phản hồi stream
 const sendMessage = async ({ agentId, threadId, text, signal = undefined, imageData = undefined }) => {
   if (!agentId || !threadId || !text) {
     const error = new Error("Missing agent, thread, or message text");
@@ -878,7 +878,7 @@ const sendMessage = async ({ agentId, threadId, text, signal = undefined, imageD
     return Promise.reject(error);
   }
 
-  // 如果是新对话，用消息内容作为标题
+  // Nếu là cuộc trò chuyện mới, dùng nội dung tin nhắn làm tiêu đề
   if ((threadMessages.value[threadId] || []).length === 0) {
     updateThread(threadId, text);
   }
@@ -890,7 +890,7 @@ const sendMessage = async ({ agentId, threadId, text, signal = undefined, imageD
     },
   };
 
-  // 如果有图片，添加到请求中
+  // Nếu có ảnh, thêm vào request
   if (imageData && imageData.imageContent) {
     requestData.image_content = imageData.imageContent;
   }
@@ -905,7 +905,7 @@ const sendMessage = async ({ agentId, threadId, text, signal = undefined, imageD
 
 
 // ==================== CHAT ACTIONS ====================
-// 检查第一个对话是否为空
+// Kiểm tra cuộc trò chuyện đầu tiên có trống không
 const isFirstChatEmpty = () => {
   if (threads.value.length === 0) return false;
   const firstThread = threads.value[0];
@@ -913,7 +913,7 @@ const isFirstChatEmpty = () => {
   return firstThreadMessages.length === 0;
 };
 
-// 如果第一个对话为空，直接切换到第一个对话
+// Nếu cuộc trò chuyện đầu tiên trống, chuyển trực tiếp sang cuộc trò chuyện đầu tiên
 const switchToFirstChatIfEmpty = async () => {
   if (threads.value.length > 0 && isFirstChatEmpty()) {
     await selectChat(threads.value[0].id);
@@ -923,20 +923,20 @@ const switchToFirstChatIfEmpty = async () => {
 };
 
 const createNewChat = async () => {
-  if (!AgentValidator.validateAgentId(currentAgentId.value, '创建对话') || chatUIStore.creatingNewChat) return;
+  if (!AgentValidator.validateAgentId(currentAgentId.value, 'Tạo cuộc trò chuyện') || chatUIStore.creatingNewChat) return;
 
-  // 如果第一个对话为空，直接切换到第一个对话而不是创建新对话
+  // Nếu cuộc trò chuyện đầu tiên trống, chuyển trực tiếp sang cuộc trò chuyện đầu tiên thay vì tạo mới
   if (await switchToFirstChatIfEmpty()) return;
 
-  // 只有当当前对话是第一个对话且为空时，才阻止创建新对话
+  // Chỉ chặn tạo cuộc trò chuyện mới khi cuộc trò chuyện hiện tại là cuộc trò chuyện đầu tiên và trống
   const currentThreadIndex = threads.value.findIndex(thread => thread.id === currentChatId.value);
   if (currentChatId.value && conversations.value.length === 0 && currentThreadIndex === 0) return;
 
   chatUIStore.creatingNewChat = true;
   try {
-    const newThread = await createThread(currentAgentId.value, '新的对话');
+    const newThread = await createThread(currentAgentId.value, 'Cuộc trò chuyện mới');
     if (newThread) {
-      // 中断之前线程的流式输出（如果存在）
+      // Gián đoạn stream output của thread trước đó (nếu có)
       const previousThreadId = chatState.currentThreadId;
       if (previousThreadId) {
         const previousThreadState = getThreadState(previousThreadId);
@@ -957,9 +957,9 @@ const createNewChat = async () => {
 };
 
 const selectChat = async (chatId) => {
-  if (!AgentValidator.validateAgentIdWithError(currentAgentId.value, '选择对话', handleValidationError)) return;
+  if (!AgentValidator.validateAgentIdWithError(currentAgentId.value, 'Chọn cuộc trò chuyện', handleValidationError)) return;
 
-  // 中断之前线程的流式输出（如果存在）
+  // Gián đoạn stream output của thread trước đó (nếu có)
   const previousThreadId = chatState.currentThreadId;
   if (previousThreadId && previousThreadId !== chatId) {
     const previousThreadState = getThreadState(previousThreadId);
@@ -987,15 +987,15 @@ const selectChat = async (chatId) => {
 };
 
 const deleteChat = async (chatId) => {
-  if (!AgentValidator.validateAgentIdWithError(currentAgentId.value, '删除对话', handleValidationError)) return;
+  if (!AgentValidator.validateAgentIdWithError(currentAgentId.value, 'Xóa cuộc trò chuyện', handleValidationError)) return;
   try {
     await deleteThread(chatId);
     if (chatState.currentThreadId === chatId) {
       chatState.currentThreadId = null;
-      // 如果删除的是当前对话，自动创建新对话
+      // Nếu xóa cuộc trò chuyện hiện tại, tự động tạo cuộc trò chuyện mới
       await createNewChat();
     } else if (chatsList.value.length > 0) {
-      // 如果删除的不是当前对话，选择第一个可用对话
+      // Nếu xóa không phải cuộc trò chuyện hiện tại, chọn cuộc trò chuyện khả dụng đầu tiên
       await selectChat(chatsList.value[0].id);
     }
   } catch (error) {
@@ -1022,14 +1022,14 @@ const handleSendMessage = async () => {
   if (!threadId) {
     threadId = await ensureActiveThread(text);
     if (!threadId) {
-      message.error('创建对话失败，请重试');
+      message.error('Tạo cuộc trò chuyện thất bại, vui lòng thử lại');
       return;
     }
   }
 
   userInput.value = '';
 
-  // 保存当前图片数据，在发送后再清除
+  // Lưu dữ liệu ảnh hiện tại, xóa sau khi gửi
   const imageData = currentImage.value;
   currentImage.value = null;
 
@@ -1097,54 +1097,54 @@ const handleSendMessage = async () => {
   }
 };
 
-// 发送或中断
+// Gửi hoặc gián đoạn
 const handleSendOrStop = async () => {
   const threadId = currentChatId.value;
   const threadState = getThreadState(threadId);
   if (isProcessing.value && threadState && threadState.streamAbortController) {
-    // 中断生成
+    // Gián đoạn tạo
     threadState.streamAbortController.abort();
 
-    // 中断后刷新消息历史，确保显示最新的状态
+    // Sau khi gián đoạn, làm mới lịch sử tin nhắn, đảm bảo hiển thị trạng thái mới nhất
     try {
       await fetchThreadMessages({ agentId: currentAgentId.value, threadId: threadId, delay: 100 });
-      message.info('已中断对话生成');
+      message.info('Đã dừng tạo cuộc trò chuyện');
     } catch (error) {
-      console.error('刷新消息历史失败:', error);
-      message.info('已中断对话生成');
+      console.error('Làm mới lịch sử tin nhắn thất bại:', error);
+      message.info('Đã dừng tạo cuộc trò chuyện');
     }
     return;
   }
   await handleSendMessage();
 };
 
-// ==================== 人工审批处理 ====================
+// ==================== Xử lý phê duyệt thủ công ====================
 const handleApprovalWithStream = async (approved) => {
   console.log('🔄 [STREAM] Starting resume stream processing');
 
   const threadId = approvalState.threadId;
   if (!threadId) {
-    message.error('无效的审批请求');
+    message.error('Yêu cầu phê duyệt không hợp lệ');
     approvalState.showModal = false;
     return;
   }
 
   const threadState = getThreadState(threadId);
   if (!threadState) {
-    message.error('无法找到对应的对话线程');
+    message.error('Không thể tìm thấy luồng cuộc trò chuyện tương ứng');
     approvalState.showModal = false;
     return;
   }
 
   try {
-    // 使用审批 composable 处理审批
+    // Sử dụng composable phê duyệt để xử lý phê duyệt
     const response = await handleApproval(approved, currentAgentId.value);
 
-    if (!response) return; // 如果 handleApproval 抛出错误，这里不会执行
+    if (!response) return; // Nếu handleApproval ném lỗi, đoạn này sẽ không thực thi
 
     console.log('🔄 [STREAM] Processing resume streaming response');
 
-    // 处理流式响应
+    // Xử lý phản hồi stream
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -1165,7 +1165,7 @@ const handleApprovalWithStream = async (approved) => {
             const chunk = JSON.parse(trimmedLine);
             console.log('🔄 [STREAM] Processing chunk:', chunk);
 
-            // 处理chunk并更新对话 - _processStreamChunk 已经处理了所有必要的逻辑
+            // Xử lý chunk và cập nhật cuộc trò chuyện - _processStreamChunk đã xử lý tất cả logic cần thiết
             if (_processStreamChunk(chunk, threadId)) {
               stopReading = true;
               break;
@@ -1183,7 +1183,7 @@ const handleApprovalWithStream = async (approved) => {
         const chunk = JSON.parse(buffer.trim());
         console.log('🔄 [STREAM] Processing final chunk:', chunk);
 
-        // 处理最终chunk - _processStreamChunk 已经处理了所有必要的逻辑
+        // Xử lý chunk cuối cùng - _processStreamChunk đã xử lý tất cả logic cần thiết
         if (_processStreamChunk(chunk, threadId)) {
           stopReading = true;
         }
@@ -1199,7 +1199,7 @@ const handleApprovalWithStream = async (approved) => {
     console.error('❌ [STREAM] Resume stream failed:', error);
     if (error.name !== 'AbortError') {
       console.error('Resume approval error:', error);
-      // handleChatError 已在 useApproval 中调用
+      // handleChatError đã được gọi trong useApproval
     }
   } finally {
     console.log('🔄 [STREAM] Cleaning up streaming state');
@@ -1226,7 +1226,7 @@ const handleKeyDown = (e) => {
   }
 };
 
-// 处理示例问题点击
+// Xử lý click vào câu hỏi mẫu
 const handleExampleClick = (questionText) => {
   userInput.value = questionText;
   nextTick(() => {
@@ -1243,8 +1243,8 @@ const buildExportPayload = () => {
   }
 
   const payload = {
-    chatTitle: currentThread.value?.title || '新对话',
-    agentName: currentAgentName.value || currentAgent.value?.name || '智能助手',
+    chatTitle: currentThread.value?.title || 'Cuộc trò chuyện mới',
+    agentName: currentAgentName.value || currentAgent.value?.name || 'Trợ lý thông minh',
     agentDescription: agentDescription || currentAgent.value?.description || '',
     messages: conversations.value ? JSON.parse(JSON.stringify(conversations.value)) : [],
     onGoingMessages: onGoingConvMessages.value ? JSON.parse(JSON.stringify(onGoingConvMessages.value)) : []
@@ -1277,13 +1277,13 @@ const getLastMessage = (conv) => {
 };
 
 const showMsgRefs = (msg) => {
-  // 如果正在审批中，不显示 refs
+  // Nếu đang phê duyệt, không hiển thị refs
   if (approvalState.showModal) {
     return false;
   }
 
-  // 如果当前线程ID与审批线程ID匹配，但审批框已关闭（说明刚刚处理完审批）
-  // 且当前有新的流式处理正在进行，则不显示之前被中断的消息的 refs
+  // Nếu thread ID hiện tại khớp với thread ID phê duyệt, nhưng hộp phê duyệt đã đóng (nghĩa là vừa xử lý xong phê duyệt)
+  // và hiện có xử lý stream mới đang diễn ra, thì không hiển thị refs của tin nhắn bị gián đoạn trước đó
   if (approvalState.threadId &&
       chatState.currentThreadId === approvalState.threadId &&
       !approvalState.showModal &&
@@ -1291,7 +1291,7 @@ const showMsgRefs = (msg) => {
     return false;
   }
 
-  // 只有真正完成的消息才显示 refs
+  // Chỉ hiển thị refs cho tin nhắn thực sự đã hoàn thành
   if (msg.isLast && msg.status === 'finished') {
     return ['copy'];
   }
@@ -1312,12 +1312,12 @@ const loadChatsList = async () => {
     await fetchThreads(agentId);
     if (currentAgentId.value !== agentId) return;
 
-    // 如果当前线程不在线程列表中，清空当前线程
+    // Nếu thread hiện tại không có trong danh sách thread, xóa thread hiện tại
     if (chatState.currentThreadId && !threads.value.find(t => t.id === chatState.currentThreadId)) {
       chatState.currentThreadId = null;
     }
 
-    // 如果有线程但没有选中任何线程，自动选择第一个
+    // Nếu có thread nhưng chưa chọn thread nào, tự động chọn thread đầu tiên
     if (threads.value.length > 0 && !chatState.currentThreadId) {
       await selectChat(threads.value[0].id);
     }
@@ -1344,10 +1344,10 @@ onMounted(async () => {
 
 watch(currentAgentId, async (newAgentId, oldAgentId) => {
   if (newAgentId !== oldAgentId) {
-    // 清理当前线程状态
+    // Xóa trạng thái thread hiện tại
     chatState.currentThreadId = null;
     threadMessages.value = {};
-    // 清理所有线程状态
+    // Xóa tất cả trạng thái thread
     resetOnGoingConv();
 
     if (newAgentId) {
@@ -1378,7 +1378,7 @@ watch(conversations, () => {
 }
 
 .sidebar-backdrop {
-  display: none; /* 默认隐藏，通过v-if控制显示 */
+  display: none; /* Ẩn mặc định, hiển thị được điều khiển qua v-if */
   position: absolute;
   top: 0;
   left: 0;
@@ -1865,7 +1865,7 @@ watch(conversations, () => {
   }
 }
 
-/* AgentState 按钮有内容时的样式 */
+/* Style cho nút AgentState khi có nội dung */
 .agent-nav-btn.agent-state-btn.has-content {
   color: var(--main-600);
 

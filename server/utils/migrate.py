@@ -1,5 +1,5 @@
 """
-数据库迁移系统
+Hệ thống migration database
 """
 
 import os
@@ -12,7 +12,7 @@ from src.utils.datetime_utils import shanghai_now
 
 
 class DatabaseMigrator:
-    """数据库迁移器"""
+    """Database migrator"""
 
     def __init__(self, db_path: str):
         self.db_path = db_path
@@ -20,13 +20,13 @@ class DatabaseMigrator:
         self.migration_version_key = "migration_version"
 
     def ensure_backup_dir(self):
-        """确保备份目录存在"""
+        """Đảm bảo thư mục backup tồn tại"""
         Path(self.backup_dir).mkdir(parents=True, exist_ok=True)
 
     def backup_database(self) -> str:
-        """备份数据库文件"""
+        """Backup file database"""
         if not os.path.exists(self.db_path):
-            logger.info("数据库文件不存在，无需备份")
+            logger.info("File database không tồn tại, không cần backup")
             return ""
 
         self.ensure_backup_dir()
@@ -36,14 +36,14 @@ class DatabaseMigrator:
 
         try:
             shutil.copy2(self.db_path, backup_path)
-            logger.info(f"数据库已备份到: {backup_path}")
+            logger.info(f"Database đã được backup đến: {backup_path}")
             return backup_path
         except Exception as e:
-            logger.error(f"数据库备份失败: {e}")
+            logger.error(f"Backup database thất bại: {e}")
             raise
 
     def get_current_version(self) -> int:
-        """获取当前数据库版本"""
+        """Lấy phiên bản database hiện tại"""
         if not os.path.exists(self.db_path):
             return 0
 
@@ -51,43 +51,43 @@ class DatabaseMigrator:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
 
-            # 检查版本表是否存在
+            # Kiểm tra bảng version có tồn tại không
             cursor.execute("""
                                    SELECT name FROM sqlite_master
                                    WHERE type='table' AND name='migration_versions'            """)
 
             if not cursor.fetchone():
-                # 版本表不存在，检查是否为旧版本数据库
+                # Bảng version không tồn tại, kiểm tra xem có phải database cũ không
                 cursor.execute("""
                     SELECT name FROM sqlite_master
                     WHERE type='table' AND name='users'
                 """)
                 if cursor.fetchone():
-                    # 用户表存在但版本表不存在，说明是旧版本
+                    # Bảng users tồn tại nhưng bảng version không tồn tại, nghĩa là phiên bản cũ
                     return 0
                 else:
-                    # 全新数据库
+                    # Database hoàn toàn mới
                     return 0
 
-            # 获取当前版本
+            # Lấy phiên bản hiện tại
             cursor.execute("SELECT version FROM migration_versions ORDER BY version DESC LIMIT 1")
             result = cursor.fetchone()
             return result[0] if result else 0
 
         except Exception as e:
-            logger.error(f"获取数据库版本失败: {e}")
+            logger.error(f"Lấy phiên bản database thất bại: {e}")
             return 0
         finally:
             if "conn" in locals():
                 conn.close()
 
     def set_version(self, version: int):
-        """设置数据库版本"""
+        """Thiết lập phiên bản database"""
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
 
-            # 创建版本表
+            # Tạo bảng version
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS migration_versions (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -97,7 +97,7 @@ class DatabaseMigrator:
                 )
             """)
 
-            # 插入版本记录
+            # Chèn bản ghi version
             cursor.execute(
                 """
                 INSERT INTO migration_versions (version, description)
@@ -107,41 +107,41 @@ class DatabaseMigrator:
             )
 
             conn.commit()
-            logger.info(f"数据库版本设置为: {version}")
+            logger.info(f"Phiên bản database đã được thiết lập: {version}")
 
         except Exception as e:
-            logger.error(f"设置数据库版本失败: {e}")
+            logger.error(f"Thiết lập phiên bản database thất bại: {e}")
             raise
         finally:
             if "conn" in locals():
                 conn.close()
 
     def execute_migration(self, version: int, description: str, sql_commands: list[str]):
-        """执行迁移"""
-        logger.info(f"执行迁移 v{version}: {description}")
+        """Thực thi migration"""
+        logger.info(f"Thực thi migration v{version}: {description}")
 
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
 
-            # 执行迁移SQL命令
+            # Thực thi các lệnh SQL migration
             for sql in sql_commands:
-                if sql.strip():  # 跳过空命令
-                    logger.info(f"执行SQL: {sql}")
+                if sql.strip():  # Bỏ qua lệnh rỗng
+                    logger.info(f"Thực thi SQL: {sql}")
                     cursor.execute(sql)
 
             conn.commit()
-            logger.info(f"迁移 v{version} 执行成功")
+            logger.info(f"Migration v{version} thực thi thành công")
 
         except Exception as e:
-            logger.error(f"迁移 v{version} 执行失败: {e}")
+            logger.error(f"Migration v{version} thực thi thất bại: {e}")
             raise
         finally:
             if "conn" in locals():
                 conn.close()
 
     def check_column_exists(self, table_name: str, column_name: str) -> bool:
-        """检查列是否存在"""
+        """Kiểm tra column có tồn tại không"""
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
@@ -157,13 +157,13 @@ class DatabaseMigrator:
                 conn.close()
 
     def run_migrations(self):
-        """运行所有待执行的迁移"""
+        """Chạy tất cả các migration đang chờ thực thi"""
         current_version = self.get_current_version()
         latest_version = self.get_latest_migration_version()
 
-        # 如果数据库已存在但没有版本表，创建版本表并设置为最新版本
+        # Nếu database đã tồn tại nhưng không có bảng version, tạo bảng version và thiết lập phiên bản mới nhất
         if current_version == 0 and latest_version > 0 and os.path.exists(self.db_path):
-            # 检查users表是否已有新字段，如果有，说明是通过SQLAlchemy创建的
+            # Kiểm tra bảng users đã có các field mới chưa, nếu có thì nghĩa là được tạo bằng SQLAlchemy
             required_columns = [
                 "login_failed_count",
                 "last_failed_login",
@@ -172,82 +172,82 @@ class DatabaseMigrator:
                 "deleted_at",
             ]
             if all(self.check_column_exists("users", column) for column in required_columns):
-                # 字段已存在，直接设置为最新版本
-                logger.info(f"检测到现有数据库已包含最新字段，设置版本为 v{latest_version}")
+                # Field đã tồn tại, thiết lập trực tiếp phiên bản mới nhất
+                logger.info(f"Phát hiện database hiện có đã chứa các field mới nhất, thiết lập phiên bản v{latest_version}")
                 self.set_version(latest_version)
                 return
 
         if current_version >= latest_version:
-            logger.info(f"数据库已是最新版本 v{current_version}")
+            logger.info(f"Database đã là phiên bản mới nhất v{current_version}")
             return
 
-        logger.info(f"开始数据库迁移: v{current_version} -> v{latest_version}")
+        logger.info(f"Bắt đầu migration database: v{current_version} -> v{latest_version}")
 
-        # 备份数据库
+        # Backup database
         backup_path = self.backup_database()
 
         try:
-            # 执行迁移
+            # Thực thi migration
             migrations = self.get_migrations()
             has_executed_migrations = False
 
             for version, description, sql_commands in migrations:
                 if version > current_version:
-                    if sql_commands:  # 只有当有SQL命令时才执行迁移
+                    if sql_commands:  # Chỉ thực thi migration khi có lệnh SQL
                         self.execute_migration(version, description, sql_commands)
                         has_executed_migrations = True
                     else:
-                        logger.info(f"迁移 v{version}: {description} - 无需执行，字段已存在")
+                        logger.info(f"Migration v{version}: {description} - Không cần thực thi, field đã tồn tại")
 
-                    # 无论是否有SQL命令，都设置版本
+                    # Dù có lệnh SQL hay không, đều thiết lập phiên bản
                     self.set_version(version)
 
             if has_executed_migrations:
-                logger.info("数据库迁移完成")
+                logger.info("Migration database hoàn tất")
             else:
-                logger.info("数据库结构已是最新，仅更新版本记录")
+                logger.info("Cấu trúc database đã là mới nhất, chỉ cập nhật bản ghi phiên bản")
 
         except Exception as e:
-            logger.error(f"数据库迁移失败: {e}")
+            logger.error(f"Migration database thất bại: {e}")
             if backup_path and os.path.exists(backup_path):
-                logger.info(f"尝试从备份恢复: {backup_path}")
+                logger.info(f"Thử khôi phục từ backup: {backup_path}")
                 try:
                     shutil.copy2(backup_path, self.db_path)
-                    logger.info("数据库已从备份恢复")
+                    logger.info("Database đã được khôi phục từ backup")
                 except Exception as restore_error:
-                    logger.error(f"数据库恢复失败: {restore_error}")
+                    logger.error(f"Khôi phục database thất bại: {restore_error}")
             raise
 
     def get_latest_migration_version(self) -> int:
-        """获取最新迁移版本号"""
+        """Lấy số phiên bản migration mới nhất"""
         migrations = self.get_migrations()
         return max((version for version, _, _ in migrations), default=0)
 
     def get_migrations(self) -> list[tuple[int, str, list[str]]]:
-        """获取所有迁移定义
-        返回格式: [(version, description, [sql_commands])]
+        """Lấy tất cả định nghĩa migration
+        Định dạng trả về: [(version, description, [sql_commands])]
         """
         migrations = []
 
-        # 迁移 v1: 为 users 表添加登录失败限制字段
-        # 使用条件检查来避免重复添加字段
+        # Migration v1: Thêm field giới hạn đăng nhập thất bại cho bảng users
+        # Sử dụng kiểm tra điều kiện để tránh thêm field trùng lặp
         v1_commands = []
 
-        # 检查并添加 login_failed_count 字段
+        # Kiểm tra và thêm field login_failed_count
         if not self.check_column_exists("users", "login_failed_count"):
             v1_commands.append("ALTER TABLE users ADD COLUMN login_failed_count INTEGER NOT NULL DEFAULT 0")
 
-        # 检查并添加 last_failed_login 字段
+        # Kiểm tra và thêm field last_failed_login
         if not self.check_column_exists("users", "last_failed_login"):
             v1_commands.append("ALTER TABLE users ADD COLUMN last_failed_login DATETIME")
 
-        # 检查并添加 login_locked_until 字段
+        # Kiểm tra và thêm field login_locked_until
         if not self.check_column_exists("users", "login_locked_until"):
             v1_commands.append("ALTER TABLE users ADD COLUMN login_locked_until DATETIME")
 
-        migrations.append((1, "为用户表添加登录失败限制字段", v1_commands))
+        migrations.append((1, "Thêm field giới hạn đăng nhập thất bại cho bảng users", v1_commands))
 
-        # 迁移 v2: 为 users 表添加软删除字段
+        # Migration v2: Thêm field soft delete cho bảng users
         v2_commands: list[str] = []
 
         if not self.check_column_exists("users", "is_deleted"):
@@ -256,20 +256,20 @@ class DatabaseMigrator:
         if not self.check_column_exists("users", "deleted_at"):
             v2_commands.append("ALTER TABLE users ADD COLUMN deleted_at DATETIME")
 
-        migrations.append((2, "为用户表添加软删除字段", v2_commands))
+        migrations.append((2, "Thêm field soft delete cho bảng users", v2_commands))
 
-        # 迁移 v3: 为 messages 表添加多模态图片支持
+        # Migration v3: Thêm hỗ trợ hình ảnh đa phương thức cho bảng messages
         v3_commands: list[str] = []
 
         if not self.check_column_exists("messages", "image_content"):
             v3_commands.append("ALTER TABLE messages ADD COLUMN image_content TEXT")
 
-        migrations.append((3, "为消息表添加多模态图片支持字段", v3_commands))
+        migrations.append((3, "Thêm field hỗ trợ hình ảnh đa phương thức cho bảng messages", v3_commands))
 
-        # 未来的迁移可以在这里添加
+        # Các migration trong tương lai có thể thêm ở đây
         # migrations.append((
         #     2,
-        #     "添加新功能相关表",
+        #     "Thêm bảng liên quan đến tính năng mới",
         #     [
         #         "CREATE TABLE new_feature (...)",
         #         "ALTER TABLE existing_table ADD COLUMN new_field ..."
@@ -280,13 +280,13 @@ class DatabaseMigrator:
 
 
 def validate_database_schema(db_path: str) -> tuple[bool, list[str]]:
-    """验证数据库结构是否符合当前模型
+    """Xác thực cấu trúc database có phù hợp với model hiện tại không
 
     Returns:
-        tuple: (是否符合, 缺失的字段列表)
+        tuple: (Có phù hợp không, Danh sách field thiếu)
     """
     if not os.path.exists(db_path):
-        return False, ["数据库文件不存在"]
+        return False, ["File database không tồn tại"]
 
     missing_fields = []
 
@@ -294,7 +294,7 @@ def validate_database_schema(db_path: str) -> tuple[bool, list[str]]:
         conn = sqlite3.connect(db_path)
         cursor = conn.cursor()
 
-        # 检查users表必需字段
+        # Kiểm tra các field bắt buộc của bảng users
         required_fields = {
             "users": [
                 "id",
@@ -327,7 +327,7 @@ def validate_database_schema(db_path: str) -> tuple[bool, list[str]]:
         }
 
         for table_name, fields in required_fields.items():
-            # 检查表是否存在
+            # Kiểm tra bảng có tồn tại không
             cursor.execute(
                 """
                 SELECT name FROM sqlite_master
@@ -337,39 +337,39 @@ def validate_database_schema(db_path: str) -> tuple[bool, list[str]]:
             )
 
             if not cursor.fetchone():
-                missing_fields.append(f"表 {table_name} 不存在")
+                missing_fields.append(f"Bảng {table_name} không tồn tại")
                 continue
 
-            # 检查字段是否存在
+            # Kiểm tra field có tồn tại không
             cursor.execute(f"PRAGMA table_info({table_name})")
             existing_columns = [column[1] for column in cursor.fetchall()]
 
             for field in fields:
                 if field not in existing_columns:
-                    missing_fields.append(f"表 {table_name} 缺少字段 {field}")
+                    missing_fields.append(f"Bảng {table_name} thiếu field {field}")
 
         return len(missing_fields) == 0, missing_fields
 
     except Exception as e:
-        logger.error(f"验证数据库结构失败: {e}")
-        return False, [f"验证失败: {str(e)}"]
+        logger.error(f"Xác thực cấu trúc database thất bại: {e}")
+        return False, [f"Xác thực thất bại: {str(e)}"]
     finally:
         if "conn" in locals():
             conn.close()
 
 
 def check_and_migrate(db_path: str):
-    """检查并执行数据库迁移"""
-    # 先验证数据库结构
+    """Kiểm tra và thực thi migration database"""
+    # Xác thực cấu trúc database trước
     is_valid, issues = validate_database_schema(db_path)
 
     if not is_valid:
-        logger.warning("数据库结构不符合当前设计:")
+        logger.warning("Cấu trúc database không phù hợp với thiết kế hiện tại:")
         for issue in issues:
             logger.warning(f"  - {issue}")
 
         if os.path.exists(db_path):
-            logger.info("建议运行迁移脚本: docker exec api-dev python /app/scripts/migrate_user_soft_delete.py")
+            logger.info("Gợi ý chạy migration script: docker exec api-dev python /app/scripts/migrate_user_soft_delete.py")
 
     migrator = DatabaseMigrator(db_path)
 
@@ -377,5 +377,5 @@ def check_and_migrate(db_path: str):
         migrator.run_migrations()
         return True
     except Exception as e:
-        logger.error(f"数据库迁移过程中发生错误: {e}")
+        logger.error(f"Lỗi xảy ra trong quá trình migration database: {e}")
         return False

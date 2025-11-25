@@ -1,4 +1,5 @@
 import asyncio
+import re
 import traceback
 from typing import Annotated, Any
 
@@ -11,11 +12,38 @@ from pydantic import BaseModel, Field
 from src import config, graph_base, knowledge_base
 from src.utils import logger
 
+
+def sanitize_tool_name(name: str) -> str:
+    """
+    Sanitize tool name để match pattern: ^[a-zA-Z0-9_\.-]+$
+    Chỉ giữ lại chữ cái, số, dấu gạch dưới, dấu chấm, dấu gạch ngang
+    
+    Args:
+        name: Tên tool gốc (có thể chứa ký tự đặc biệt, tiếng Việt, v.v.)
+    
+    Returns:
+        Tên tool đã được sanitize, chỉ chứa ký tự hợp lệ
+    """
+    # Chuyển sang lowercase và replace các ký tự đặc biệt
+    # Replace dấu cách và các ký tự không hợp lệ thành dấu gạch dưới
+    sanitized = re.sub(r'[^a-zA-Z0-9_\.-]', '_', name)
+    # Loại bỏ các dấu gạch dưới liên tiếp
+    sanitized = re.sub(r'_+', '_', sanitized)
+    # Loại bỏ dấu gạch dưới ở đầu và cuối
+    sanitized = sanitized.strip('_')
+    # Đảm bảo không rỗng và không quá dài
+    if not sanitized:
+        sanitized = "tool"
+    # Giới hạn độ dài để tránh quá dài
+    if len(sanitized) > 64:
+        sanitized = sanitized[:64].rstrip('_')
+    return sanitized
+
 search = TavilySearch(max_results=10)
-search.metadata = {"name": "Tavily 网页搜索"}
+search.metadata = {"name": "Tìm kiếm web Tavily"}
 
 
-@tool(name_or_callable="计算器", description="可以对给定的2个数字选择进行 add, subtract, multiply, divide 运算")
+@tool(name_or_callable="calculator", description="Có thể thực hiện các phép tính add, subtract, multiply, divide cho 2 số cho trước")
 def calculator(a: float, b: float, operation: str) -> float:
     try:
         if operation == "add":
@@ -26,62 +54,62 @@ def calculator(a: float, b: float, operation: str) -> float:
             return a * b
         elif operation == "divide":
             if b == 0:
-                raise ZeroDivisionError("除数不能为零")
+                raise ZeroDivisionError("Số chia không thể bằng không")
             return a / b
         else:
-            raise ValueError(f"不支持的运算类型: {operation}，仅支持 add, subtract, multiply, divide")
+            raise ValueError(f"Loại phép tính không được hỗ trợ: {operation}, chỉ hỗ trợ add, subtract, multiply, divide")
     except Exception as e:
         logger.error(f"Calculator error: {e}")
         raise
 
 
-@tool(name_or_callable="人工审批工具(Debug)", description="请求人工审批工具，用于在执行重要操作前获得人类确认。")
+@tool(name_or_callable="get_approved_user_goal", description="Công cụ yêu cầu phê duyệt thủ công, dùng để nhận xác nhận từ con người trước khi thực hiện các thao tác quan trọng.")
 def get_approved_user_goal(
     operation_description: str,
 ) -> dict:
     """
-    请求人工审批，在执行重要操作前获得人类确认。
+    Yêu cầu phê duyệt thủ công, nhận xác nhận từ con người trước khi thực hiện các thao tác quan trọng.
 
     Args:
-        operation_description: 需要审批的操作描述，例如 "调用知识库工具"
+        operation_description: Mô tả thao tác cần phê duyệt, ví dụ "Gọi công cụ knowledge base"
     Returns:
-        dict: 包含审批结果的字典，格式为 {"approved": bool, "message": str}
+        dict: Dictionary chứa kết quả phê duyệt, định dạng {"approved": bool, "message": str}
     """
-    # 构建详细的中断信息
+    # Xây dựng thông tin ngắt chi tiết
     interrupt_info = {
-        "question": "是否批准以下操作？",
+        "question": "Bạn có phê duyệt thao tác sau không?",
         "operation": operation_description,
     }
 
-    # 触发人工审批
+    # Kích hoạt phê duyệt thủ công
     is_approved = interrupt(interrupt_info)
 
-    # 返回审批结果
+    # Trả về kết quả phê duyệt
     if is_approved:
         result = {
             "approved": True,
-            "message": f"✅ 操作已批准：{operation_description}",
+            "message": f"✅ Thao tác đã được phê duyệt: {operation_description}",
         }
-        print(f"✅ 人工审批通过: {operation_description}")
+        print(f"✅ Phê duyệt thủ công đã được chấp nhận: {operation_description}")
     else:
         result = {
             "approved": False,
-            "message": f"❌ 操作被拒绝：{operation_description}",
+            "message": f"❌ Thao tác bị từ chối: {operation_description}",
         }
-        print(f"❌ 人工审批被拒绝: {operation_description}")
+        print(f"❌ Phê duyệt thủ công bị từ chối: {operation_description}")
 
     return result
 
 
 KG_QUERY_DESCRIPTION = """
-使用这个工具可以查询知识图谱中包含的三元组信息。
-关键词（query），使用可能帮助回答这个问题的关键词进行查询，不要直接使用用户的原始输入去查询。
+Sử dụng công cụ này để truy vấn thông tin bộ ba trong knowledge graph.
+Từ khóa (query), sử dụng các từ khóa có thể giúp trả lời câu hỏi này để truy vấn, không sử dụng trực tiếp đầu vào gốc của người dùng để truy vấn.
 """
 
 
-@tool(name_or_callable="查询知识图谱", description=KG_QUERY_DESCRIPTION)
+@tool(name_or_callable="query_knowledge_graph", description=KG_QUERY_DESCRIPTION)
 def query_knowledge_graph(query: Annotated[str, "The keyword to query knowledge graph."]) -> Any:
-    """使用这个工具可以查询知识图谱中包含的三元组信息。关键词（query），使用可能帮助回答这个问题的关键词进行查询，不要直接使用用户的原始输入去查询。"""
+    """Sử dụng công cụ này để truy vấn thông tin bộ ba trong knowledge graph. Từ khóa (query), sử dụng các từ khóa có thể giúp trả lời câu hỏi này để truy vấn, không sử dụng trực tiếp đầu vào gốc của người dùng để truy vấn."""
     try:
         logger.debug(f"Querying knowledge graph with: {query}")
         result = graph_base.query_node(query, hops=2, return_format="triples")
@@ -92,14 +120,14 @@ def query_knowledge_graph(query: Annotated[str, "The keyword to query knowledge 
         return result
     except Exception as e:
         logger.error(f"Knowledge graph query error: {e}, {traceback.format_exc()}")
-        return f"知识图谱查询失败: {str(e)}"
+        return f"Truy vấn knowledge graph thất bại: {str(e)}"
 
 
 def get_static_tools() -> list:
-    """注册静态工具"""
+    """Đăng ký các công cụ tĩnh"""
     static_tools = [query_knowledge_graph, get_approved_user_goal, calculator]
 
-    # 检查是否启用网页搜索
+    # Kiểm tra xem có bật tìm kiếm web không
     if config.enable_web_search:
         static_tools.append(search)
 
@@ -109,56 +137,56 @@ def get_static_tools() -> list:
 class KnowledgeRetrieverModel(BaseModel):
     query_text: str = Field(
         description=(
-            "查询的关键词，查询的时候，应该尽量以可能帮助回答这个问题的关键词进行查询，不要直接使用用户的原始输入去查询。"
+            "Từ khóa để truy vấn, khi truy vấn nên sử dụng các từ khóa có thể giúp trả lời câu hỏi này, không sử dụng trực tiếp đầu vào gốc của người dùng để truy vấn."
         )
     )
     operation: str = Field(
         default="search",
         description=(
-            "操作类型：'search' 表示检索知识库内容，'get_mindmap' 表示获取知识库的思维导图结构。"
-            "当用户询问知识库的整体结构、文件分类、知识架构时，使用 'get_mindmap'。"
-            "当用户需要查询具体内容时，使用 'search'。"
+            "Loại thao tác: 'search' nghĩa là truy xuất nội dung knowledge base, 'get_mindmap' nghĩa là lấy cấu trúc mindmap của knowledge base."
+            "Khi người dùng hỏi về cấu trúc tổng thể, phân loại file, kiến trúc kiến thức của knowledge base, sử dụng 'get_mindmap'."
+            "Khi người dùng cần truy vấn nội dung cụ thể, sử dụng 'search'."
         ),
     )
 
 
 def get_kb_based_tools() -> list:
-    """获取所有知识库基于的工具"""
-    # 获取所有知识库
+    """Lấy tất cả các công cụ dựa trên knowledge base"""
+    # Lấy tất cả knowledge base
     kb_tools = []
     retrievers = knowledge_base.get_retrievers()
 
     def _create_retriever_wrapper(db_id: str, retriever_info: dict[str, Any]):
-        """创建检索器包装函数的工厂函数，避免闭包变量捕获问题"""
+        """Hàm factory tạo wrapper function cho retriever, tránh vấn đề bắt biến closure"""
 
         async def async_retriever_wrapper(query_text: str, operation: str = "search") -> Any:
-            """异步检索器包装函数，支持检索和获取思维导图"""
+            """Hàm wrapper retriever bất đồng bộ, hỗ trợ truy xuất và lấy mindmap"""
 
-            # 获取思维导图
+            # Lấy mindmap
             if operation == "get_mindmap":
                 try:
                     logger.debug(f"Getting mindmap for database {db_id}")
 
-                    # 从知识库元数据中获取思维导图
+                    # Lấy mindmap từ metadata của knowledge base
                     if db_id not in knowledge_base.global_databases_meta:
-                        return f"知识库 {retriever_info['name']} 不存在"
+                        return f"Knowledge base {retriever_info['name']} không tồn tại"
 
                     db_meta = knowledge_base.global_databases_meta[db_id]
                     mindmap_data = db_meta.get("mindmap")
 
                     if not mindmap_data:
-                        return f"知识库 {retriever_info['name']} 还没有生成思维导图。"
+                        return f"Knowledge base {retriever_info['name']} chưa tạo mindmap."
 
-                    # 将思维导图数据转换为文本格式，便于AI理解
+                    # Chuyển đổi dữ liệu mindmap sang định dạng text, dễ cho AI hiểu
                     def mindmap_to_text(node, level=0):
-                        """递归将思维导图JSON转换为层级文本"""
+                        """Đệ quy chuyển đổi mindmap JSON sang text có cấp độ"""
                         indent = "  " * level
                         text = f"{indent}- {node.get('content', '')}\n"
                         for child in node.get("children", []):
                             text += mindmap_to_text(child, level + 1)
                         return text
 
-                    mindmap_text = f"知识库 {retriever_info['name']} 的思维导图结构：\n\n"
+                    mindmap_text = f"Cấu trúc mindmap của knowledge base {retriever_info['name']}:\n\n"
                     mindmap_text += mindmap_to_text(mindmap_data)
 
                     logger.debug(f"Successfully retrieved mindmap for {db_id}")
@@ -166,9 +194,9 @@ def get_kb_based_tools() -> list:
 
                 except Exception as e:
                     logger.error(f"Error getting mindmap for {db_id}: {e}")
-                    return f"获取思维导图失败: {str(e)}"
+                    return f"Lấy mindmap thất bại: {str(e)}"
 
-            # 默认：检索知识库
+            # Mặc định: Truy xuất knowledge base
             retriever = retriever_info["retriever"]
             try:
                 logger.debug(f"Retrieving from database {db_id} with query: {query_text}")
@@ -180,30 +208,34 @@ def get_kb_based_tools() -> list:
                 return result
             except Exception as e:
                 logger.error(f"Error in retriever {db_id}: {e}")
-                return f"检索失败: {str(e)}"
+                return f"Truy xuất thất bại: {str(e)}"
 
         return async_retriever_wrapper
 
     for db_id, retrieve_info in retrievers.items():
         try:
-            # 构建工具描述
+            # Xây dựng mô tả công cụ
             description = (
-                f"使用 {retrieve_info['name']} 知识库的多功能工具。\n"
-                f"知识库描述：{retrieve_info['description'] or '没有描述。'}\n\n"
-                f"支持的操作：\n"
-                f"1. 'search' - 检索知识库内容：根据关键词查询相关文档片段\n"
-                f"2. 'get_mindmap' - 获取思维导图：查看知识库的整体结构和文件分类\n\n"
-                f"使用建议：\n"
-                f"- 需要查询具体内容时，使用 operation='search'\n"
-                f"- 想了解知识库结构、文件分类时，使用 operation='get_mindmap'"
+                f"Công cụ đa chức năng sử dụng knowledge base {retrieve_info['name']}.\n"
+                f"Mô tả knowledge base: {retrieve_info['description'] or 'Không có mô tả.'}\n\n"
+                f"Các thao tác được hỗ trợ:\n"
+                f"1. 'search' - Truy xuất nội dung knowledge base: Truy vấn các đoạn tài liệu liên quan theo từ khóa\n"
+                f"2. 'get_mindmap' - Lấy mindmap: Xem cấu trúc tổng thể và phân loại file của knowledge base\n\n"
+                f"Gợi ý sử dụng:\n"
+                f"- Khi cần truy vấn nội dung cụ thể, sử dụng operation='search'\n"
+                f"- Khi muốn biết cấu trúc knowledge base, phân loại file, sử dụng operation='get_mindmap'"
             )
 
-            # 使用工厂函数创建检索器包装函数，避免闭包问题
+            # Sử dụng hàm factory để tạo wrapper function cho retriever, tránh vấn đề closure
             retriever_wrapper = _create_retriever_wrapper(db_id, retrieve_info)
 
-            safename = retrieve_info["name"].replace(" ", "_")[:20]
+            # Sanitize tên tool để đảm bảo chỉ chứa ký tự hợp lệ
+            safename = sanitize_tool_name(retrieve_info["name"])
+            # Giới hạn độ dài để tránh quá dài
+            if len(safename) > 64:
+                safename = safename[:64].rstrip('_')
 
-            # 使用 StructuredTool.from_function 创建异步工具
+            # Sử dụng StructuredTool.from_function để tạo công cụ bất đồng bộ
             tool = StructuredTool.from_function(
                 coroutine=retriever_wrapper,
                 name=safename,
@@ -223,11 +255,11 @@ def get_kb_based_tools() -> list:
 
 
 def get_buildin_tools() -> list:
-    """获取所有可运行的工具（给大模型使用）"""
+    """Lấy tất cả các công cụ có thể chạy (cho model lớn sử dụng)"""
     tools = []
 
     try:
-        # 获取所有知识库基于的工具
+        # Lấy tất cả các công cụ dựa trên knowledge base
         tools.extend(get_kb_based_tools())
         tools.extend(get_static_tools())
 
@@ -242,11 +274,11 @@ def get_buildin_tools() -> list:
 
 
 def gen_tool_info(tools) -> list[dict[str, Any]]:
-    """获取所有工具的信息（用于前端展示）"""
+    """Lấy thông tin của tất cả các công cụ (dùng để hiển thị trên frontend)"""
     tools_info = []
 
     try:
-        # 获取注册的工具信息
+        # Lấy thông tin các tool đã đăng ký
         for tool_obj in tools:
             try:
                 metadata = getattr(tool_obj, "metadata", {}) or {}

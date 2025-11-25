@@ -1,7 +1,7 @@
 """
-文档处理器基础接口和异常定义
+Giao diện cơ bản và định nghĩa exception cho document processor
 
-这个模块定义了统一的文档处理器接口,用于OCR和文档解析服务。
+Module này định nghĩa giao diện document processor thống nhất, dùng cho các dịch vụ OCR và phân tích tài liệu.
 """
 
 from abc import ABC, abstractmethod
@@ -9,7 +9,7 @@ from typing import Any
 
 
 class DocumentProcessorException(Exception):
-    """文档处理异常基类"""
+    """Lớp exception cơ bản cho xử lý tài liệu"""
 
     def __init__(self, message: str, service_name: str = None, status_code: str = None):
         super().__init__(message)
@@ -24,76 +24,76 @@ class DocumentProcessorException(Exception):
 
 
 class OCRException(DocumentProcessorException):
-    """OCR处理异常"""
+    """Exception xử lý OCR"""
 
     pass
 
 
 class DocumentParserException(DocumentProcessorException):
-    """文档解析异常"""
+    """Exception phân tích tài liệu"""
 
     pass
 
 
 class ServiceHealthCheckException(DocumentProcessorException):
-    """服务健康检查异常"""
+    """Exception kiểm tra sức khỏe dịch vụ"""
 
     pass
 
 
 class BaseDocumentProcessor(ABC):
-    """文档处理器基类"""
+    """Lớp cơ bản cho document processor"""
 
     @abstractmethod
     def process_file(self, file_path: str, params: dict[str, Any] | None = None) -> str:
         """
-        处理文件并返回提取的文本
+        Xử lý file và trả về văn bản được trích xuất
 
         Args:
-            file_path: 文件路径
-            params: 处理参数
+            file_path: Đường dẫn file
+            params: Tham số xử lý
 
         Returns:
-            str: 提取的文本内容
+            str: Nội dung văn bản được trích xuất
 
         Raises:
-            DocumentProcessorException: 处理失败时抛出
+            DocumentProcessorException: Ném ra khi xử lý thất bại
         """
         pass
 
     @abstractmethod
     def check_health(self) -> dict[str, Any]:
         """
-        检查服务健康状态
+        Kiểm tra trạng thái sức khỏe dịch vụ
 
         Returns:
-            dict: 健康状态信息
+            dict: Thông tin trạng thái sức khỏe
                 {
                     "status": "healthy" | "unhealthy" | "unavailable" | "error",
-                    "message": "状态描述",
-                    "details": {...}  # 可选的详细信息
+                    "message": "Mô tả trạng thái",
+                    "details": {...}  # Thông tin chi tiết tùy chọn
                 }
         """
         pass
 
     @abstractmethod
     def get_service_name(self) -> str:
-        """返回服务名称"""
+        """Trả về tên dịch vụ"""
         pass
 
     def supports_file_type(self, file_extension: str) -> bool:
         """
-        检查是否支持指定的文件类型
+        Kiểm tra xem có hỗ trợ loại file được chỉ định không
 
         Args:
-            file_extension: 文件扩展名 (包含点, 如 '.pdf')
+            file_extension: Phần mở rộng file (bao gồm dấu chấm, ví dụ '.pdf')
 
         Returns:
-            bool: 是否支持
+            bool: Có hỗ trợ hay không
         """
         return file_extension.lower() in self.get_supported_extensions()
 
     @abstractmethod
     def get_supported_extensions(self) -> list[str]:
-        """返回支持的文件扩展名列表"""
+        """Trả về danh sách phần mở rộng file được hỗ trợ"""
         pass

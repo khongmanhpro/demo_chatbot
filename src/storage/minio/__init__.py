@@ -1,22 +1,22 @@
 """
-MinIO 存储模块
-简化的对象存储功能
+Module lưu trữ MinIO
+Chức năng object storage đơn giản hóa
 """
 
-# 导出核心功能
+# Export các chức năng core
 from .client import MinIOClient, StorageError, UploadResult, get_minio_client, upload_image_to_minio
 from .utils import generate_unique_filename, get_file_size
 
-# 为了向后兼容，导出常用的函数
+# Để tương thích ngược, export các hàm thường dùng
 __all__ = [
-    # 核心功能
+    # Chức năng core
     "MinIOClient",
     "get_minio_client",
     "upload_image_to_minio",
-    # 异常类
+    # Exception classes
     "StorageError",
     "UploadResult",
-    # 工具函数
+    # Utility functions
     "get_file_size",
     "generate_unique_filename",
 ]

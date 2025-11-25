@@ -1,7 +1,7 @@
 """
-文档处理器工厂
+Document processor factory
 
-提供统一的文档处理器创建和管理接口
+Cung cấp interface thống nhất để tạo và quản lý document processors
 """
 
 from typing import Any
@@ -13,14 +13,14 @@ from src.plugins.paddlex_parser import PaddleXDocumentParser
 from src.plugins.rapid_ocr_processor import RapidOCRProcessor
 from src.utils import logger
 
-# 处理器实例缓存
+# Cache các processor instances
 _PROCESSOR_CACHE: dict[str, BaseDocumentProcessor] = {}
 
 
 class DocumentProcessorFactory:
-    """文档处理器工厂"""
+    """Document processor factory"""
 
-    # 处理器类型映射
+    # Mapping các loại processor
     PROCESSOR_TYPES = {
         "onnx_rapid_ocr": RapidOCRProcessor,
         "mineru_ocr": MinerUParser,
@@ -31,49 +31,49 @@ class DocumentProcessorFactory:
     @classmethod
     def get_processor(cls, processor_type: str, **kwargs) -> BaseDocumentProcessor:
         """
-        获取文档处理器实例 (单例模式)
+        Lấy instance document processor (singleton pattern)
 
         Args:
-            processor_type: 处理器类型
-                - "onnx_rapid_ocr": RapidOCR 本地 OCR
-                - "mineru_ocr": MinerU HTTP API 文档解析
-                - "mineru_official": MinerU 官方云服务 API 文档解析
-                - "paddlex_ocr": PaddleX 版面解析
-            **kwargs: 处理器初始化参数
+            processor_type: Loại processor
+                - "onnx_rapid_ocr": RapidOCR local OCR
+                - "mineru_ocr": MinerU HTTP API document parsing
+                - "mineru_official": MinerU Official Cloud Service API document parsing
+                - "paddlex_ocr": PaddleX layout parsing
+            **kwargs: Tham số khởi tạo processor
 
         Returns:
-            BaseDocumentProcessor: 处理器实例
+            BaseDocumentProcessor: Processor instance
 
         Raises:
-            ValueError: 不支持的处理器类型
+            ValueError: Loại processor không được hỗ trợ
         """
         if processor_type not in cls.PROCESSOR_TYPES:
-            raise ValueError(f"不支持的处理器类型: {processor_type}. 支持的类型: {list(cls.PROCESSOR_TYPES.keys())}")
+            raise ValueError(f"Loại processor không được hỗ trợ: {processor_type}. Các loại được hỗ trợ: {list(cls.PROCESSOR_TYPES.keys())}")
 
-        # 使用缓存避免重复创建
+        # Sử dụng cache để tránh tạo lại
         cache_key = f"{processor_type}_{hash(frozenset(kwargs.items()))}"
         if cache_key not in _PROCESSOR_CACHE:
             processor_class = cls.PROCESSOR_TYPES[processor_type]
             _PROCESSOR_CACHE[cache_key] = processor_class(**kwargs)
-            logger.debug(f"创建文档处理器: {processor_type}")
+            logger.debug(f"Tạo document processor: {processor_type}")
 
         return _PROCESSOR_CACHE[cache_key]
 
     @classmethod
     def process_file(cls, processor_type: str, file_path: str, params: dict | None = None) -> str:
         """
-        使用指定处理器处理文件 (便捷方法)
+        Xử lý file sử dụng processor được chỉ định (phương thức tiện ích)
 
         Args:
-            processor_type: 处理器类型
-            file_path: 文件路径
-            params: 处理参数
+            processor_type: Loại processor
+            file_path: Đường dẫn file
+            params: Tham số xử lý
 
         Returns:
-            str: 提取的文本
+            str: Text được trích xuất
 
         Raises:
-            DocumentProcessorException: 处理失败
+            DocumentProcessorException: Xử lý thất bại
         """
         processor = cls.get_processor(processor_type)
         return processor.process_file(file_path, params)
@@ -81,13 +81,13 @@ class DocumentProcessorFactory:
     @classmethod
     def check_health(cls, processor_type: str) -> dict[str, Any]:
         """
-        检查指定处理器的健康状态
+        Kiểm tra trạng thái health của processor được chỉ định
 
         Args:
-            processor_type: 处理器类型
+            processor_type: Loại processor
 
         Returns:
-            dict: 健康状态信息
+            dict: Thông tin trạng thái health
         """
         try:
             processor = cls.get_processor(processor_type)
@@ -95,17 +95,17 @@ class DocumentProcessorFactory:
         except Exception as e:
             return {
                 "status": "error",
-                "message": f"健康检查失败: {str(e)}",
+                "message": f"Health check thất bại: {str(e)}",
                 "details": {"error": str(e)},
             }
 
     @classmethod
     def check_all_health(cls) -> dict[str, dict[str, Any]]:
         """
-        检查所有处理器的健康状态
+        Kiểm tra trạng thái health của tất cả processors
 
         Returns:
-            dict: 各处理器的健康状态
+            dict: Trạng thái health của các processors
         """
         health_status = {}
         for processor_type in cls.PROCESSOR_TYPES:
@@ -114,11 +114,11 @@ class DocumentProcessorFactory:
 
     @classmethod
     def get_available_processors(cls) -> list[str]:
-        """返回所有可用的处理器类型"""
+        """Trả về tất cả các loại processor khả dụng"""
         return list(cls.PROCESSOR_TYPES.keys())
 
     @classmethod
     def clear_cache(cls):
-        """清除处理器缓存"""
+        """Xóa processor cache"""
         _PROCESSOR_CACHE.clear()
-        logger.debug("文档处理器缓存已清除")
+        logger.debug("Document processor cache đã được xóa")

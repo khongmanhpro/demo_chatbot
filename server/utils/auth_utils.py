@@ -7,46 +7,46 @@ import jwt
 
 from src.utils.datetime_utils import utc_now
 
-# JWT配置
+# Cấu hình JWT
 JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "yuxi_know_secure_key")
 JWT_ALGORITHM = "HS256"
-JWT_EXPIRATION = 7 * 24 * 60 * 60  # 7天过期
+JWT_EXPIRATION = 7 * 24 * 60 * 60  # Hết hạn sau 7 ngày
 
 
 class AuthUtils:
-    """认证工具类"""
+    """Lớp tiện ích xác thực"""
 
     @staticmethod
     def hash_password(password: str) -> str:
-        """使用SHA-256哈希密码"""
-        # 生成盐
+        """Hash mật khẩu bằng SHA-256"""
+        # Tạo salt
         salt = os.urandom(32).hex()
-        # 哈希密码
+        # Hash mật khẩu
         hashed = hashlib.sha256((password + salt).encode()).hexdigest()
-        # 返回格式: "哈希值:盐"
+        # Định dạng trả về: "hash:salt"
         return f"{hashed}:{salt}"
 
     @staticmethod
     def verify_password(stored_password: str, provided_password: str) -> bool:
-        """验证密码"""
-        # 分离哈希值和盐
+        """Xác thực mật khẩu"""
+        # Tách hash và salt
         if ":" not in stored_password:
             return False
 
         hashed, salt = stored_password.split(":")
 
-        # 使用相同的盐哈希提供的密码
+        # Hash mật khẩu được cung cấp với cùng salt
         check_hash = hashlib.sha256((provided_password + salt).encode()).hexdigest()
 
-        # 比较哈希值
+        # So sánh hash
         return hashed == check_hash
 
     @staticmethod
     def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = None) -> str:
-        """创建JWT访问令牌"""
+        """Tạo JWT access token"""
         to_encode = data.copy()
 
-        # 设置过期时间
+        # Thiết lập thời gian hết hạn
         if expires_delta:
             expire = utc_now() + expires_delta
         else:
@@ -54,13 +54,13 @@ class AuthUtils:
 
         to_encode.update({"exp": expire})
 
-        # 编码JWT
+        # Encode JWT
         encoded_jwt = jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
         return encoded_jwt
 
     @staticmethod
     def decode_token(token: str) -> dict[str, Any] | None:
-        """解码验证JWT令牌"""
+        """Decode và xác thực JWT token"""
         try:
             payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
             return payload
@@ -69,11 +69,54 @@ class AuthUtils:
 
     @staticmethod
     def verify_access_token(token: str) -> dict[str, Any]:
-        """验证访问令牌，如果无效则抛出异常"""
+        """Xác thực access token, ném exception nếu không hợp lệ"""
         try:
             payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
             return payload
         except jwt.ExpiredSignatureError:
-            raise ValueError("令牌已过期")
+            raise ValueError("Token đã hết hạn")
         except jwt.InvalidTokenError:
-            raise ValueError("无效的令牌")
+            raise ValueError("Token không hợp lệ")
+
+    @staticmethod
+    def create_agent_token(agent_id: str, expires_days: int = 365) -> str:
+        """Tạo token cho agent cụ thể
+        
+        Args:
+            agent_id: ID của agent (VD: InsuranceAdvisorAgent)
+            expires_days: Số ngày token có hiệu lực (mặc định 365 ngày)
+            
+        Returns:
+            JWT token string
+        """
+        data = {
+            "sub": f"agent_{agent_id}",
+            "type": "agent_token",
+            "allowed_agents": [agent_id],
+        }
+        expires_delta = timedelta(days=expires_days)
+        return AuthUtils.create_access_token(data, expires_delta)
+
+    @staticmethod
+    def verify_agent_access(token: str, agent_id: str) -> bool:
+        """Kiểm tra token có quyền truy cập agent không
+        
+        Args:
+            token: JWT token
+            agent_id: ID của agent cần truy cập
+            
+        Returns:
+            True nếu có quyền, False nếu không
+        """
+        try:
+            payload = AuthUtils.verify_access_token(token)
+            
+            # Nếu là user token (không phải agent token), cho phép truy cập tất cả
+            if payload.get("type") != "agent_token":
+                return True
+            
+            # Nếu là agent token, kiểm tra allowed_agents
+            allowed_agents = payload.get("allowed_agents", [])
+            return agent_id in allowed_agents
+        except ValueError:
+            return False

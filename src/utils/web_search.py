@@ -15,19 +15,19 @@ class WebSearcher:
 
     def search(self, query: str, max_results: int = 1) -> list[dict]:
         """
-        使用 Tavily 搜索相关内容
+        Sử dụng Tavily để tìm kiếm nội dung liên quan
 
         Args:
-            query: 搜索查询
-            max_results: 最大返回结果数
+            query: Câu truy vấn tìm kiếm
+            max_results: Số kết quả trả về tối đa
 
         Returns:
-            搜索结果列表
+            Danh sách kết quả tìm kiếm
         """
         try:
             search_results = self.client.search(query=query, search_depth="basic", max_results=max_results)
 
-            # 提取需要的信息
+            # Trích xuất thông tin cần thiết
             formatted_results = []
             for result in search_results["results"][:max_results]:
                 formatted_results.append(
@@ -47,21 +47,21 @@ class WebSearcher:
 
     def format_search_results(self, results: list[dict]) -> str:
         """
-        将搜索结果格式化为文本
+        Định dạng kết quả tìm kiếm thành văn bản
 
         Args:
-            results: 搜索结果列表
+            results: Danh sách kết quả tìm kiếm
 
         Returns:
-            格式化后的文本
+            Văn bản đã được định dạng
         """
         if not results:
-            return "没有找到相关的网络搜索结果。"
+            return "Không tìm thấy kết quả tìm kiếm web liên quan."
 
-        formatted_text = "以下是相关的网络搜索结果：\n\n"
+        formatted_text = "Dưới đây là các kết quả tìm kiếm web liên quan:\n\n"
         for i, result in enumerate(results, 1):
             formatted_text += f"{i}. {result['title']}\n"
             formatted_text += f"   {result['content']}\n"
-            formatted_text += f"   来源: {result['url']}\n\n"
+            formatted_text += f"   Nguồn: {result['url']}\n\n"
 
         return formatted_text

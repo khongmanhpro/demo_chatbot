@@ -9,6 +9,7 @@ from chromadb.config import Settings
 from chromadb.utils.embedding_functions import OpenAIEmbeddingFunction
 
 from src.knowledge.base import KnowledgeBase
+from src.knowledge.connection_manager import ChromaConnectionManager
 from src.knowledge.indexing import process_file_to_markdown, process_url_to_markdown
 from src.knowledge.utils.kb_utils import (
     get_embedding_config,
@@ -21,41 +22,42 @@ from src.utils.datetime_utils import utc_isoformat
 
 
 class ChromaKB(KnowledgeBase):
-    """基于 ChromaDB 的向量库"""
+    """Vector database dựa trên ChromaDB"""
 
     def __init__(self, work_dir: str, **kwargs):
         """
-        初始化 ChromaDB 知识库
+        Khởi tạo knowledge base ChromaDB
 
         Args:
-            work_dir: 工作目录
-            **kwargs: 其他配置参数
+            work_dir: Thư mục làm việc
+            **kwargs: Các tham số cấu hình khác
         """
         super().__init__(work_dir)
 
         if chromadb is None:
             raise ImportError("chromadb is not installed. Please install it with: pip install chromadb")
 
-        # ChromaDB 配置
+        # Cấu hình ChromaDB
         self.chroma_db_path = os.path.join(work_dir, "chromadb")
         os.makedirs(self.chroma_db_path, exist_ok=True)
 
-        # 初始化 ChromaDB 客户端
-        self.chroma_client = chromadb.PersistentClient(
-            path=self.chroma_db_path, settings=Settings(anonymized_telemetry=False)
+        # Khởi tạo connection manager (production-grade)
+        self.connection_manager = ChromaConnectionManager(
+            db_path=self.chroma_db_path,
+            max_retries=3
         )
 
-        # 存储集合映射 {db_id: collection}
+        # Lưu trữ mapping collection {db_id: collection}
         self.collections: dict[str, Any] = {}
         logger.info("ChromaKB initialized")
 
     @property
     def kb_type(self) -> str:
-        """知识库类型标识"""
+        """Nhận dạng loại knowledge base"""
         return "chroma"
 
     async def _create_kb_instance(self, db_id: str, kb_config: dict) -> Any:
-        """创建向量数据库集合"""
+        """Tạo collection vector database"""
         logger.info(f"Creating ChromaDB collection for {db_id}")
 
         if db_id not in self.databases_meta:
@@ -64,15 +66,18 @@ class ChromaKB(KnowledgeBase):
         embed_info = self.databases_meta[db_id].get("embed_info", {})
         embedding_function = self._get_embedding_function(embed_info)
 
-        # 创建或获取集合
+        # Tạo hoặc lấy collection
         collection_name = db_id
+        
+        # Get client via connection manager
+        chroma_client = await self.connection_manager.get_client()
 
         try:
-            # 尝试获取现有集合
-            collection = self.chroma_client.get_collection(name=collection_name, embedding_function=embedding_function)
+            # Thử lấy collection hiện có
+            collection = chroma_client.get_collection(name=collection_name, embedding_function=embedding_function)
             logger.info(f"Retrieved existing collection: {collection_name}")
 
-            # 检查现有集合的配置是否匹配当前的 embed_info
+            # Kiểm tra xem cấu hình collection hiện có có khớp với embed_info hiện tại không
             expected_model = getattr(embed_info, "name", None) if embed_info else None
             if expected_model is None and hasattr(embed_info, "get"):
                 expected_model = embed_info.get("name")
@@ -83,17 +88,17 @@ class ChromaKB(KnowledgeBase):
             current_model = collection_metadata.get("embedding_model", "unknown")
 
             logger.debug(f"Collection {collection_name} uses model '{current_model}', but expected '{expected_model}'.")
-            # 如果模型不匹配，删除现有集合并重新创建
+            # Nếu model không khớp, xóa collection hiện có và tạo lại
             if current_model != expected_model:
                 logger.warning(
                     f"Collection {collection_name} uses model '{current_model}', "
                     f"but expected '{expected_model}'. Recreating collection."
                 )
-                self.chroma_client.delete_collection(name=collection_name)
+                chroma_client.delete_collection(name=collection_name)
                 raise Exception("Model mismatch, recreating collection")
 
         except Exception:
-            # 创建新集合
+            # Tạo collection mới
             model_name = getattr(embed_info, "name", None) if embed_info else None
             if model_name is None and hasattr(embed_info, "get"):
                 model_name = embed_info.get("name")
@@ -107,7 +112,7 @@ class ChromaKB(KnowledgeBase):
                 "created_at": utc_isoformat(),
                 "embedding_model": model_name,
             }
-            collection = self.chroma_client.create_collection(
+            collection = chroma_client.create_collection(
                 name=collection_name, embedding_function=embedding_function, metadata=collection_metadata
             )
             logger.info(f"Created new collection: {collection_name}")
@@ -115,11 +120,11 @@ class ChromaKB(KnowledgeBase):
         return collection
 
     async def _initialize_kb_instance(self, instance: Any) -> None:
-        """初始化向量数据库集合（无需特殊初始化）"""
+        """Khởi tạo collection vector database (không cần khởi tạo đặc biệt)"""
         pass
 
     def _get_embedding_function(self, embed_info: dict):
-        """获取 embedding 函数"""
+        """Lấy hàm embedding"""
         config_dict = get_embedding_config(embed_info)
 
         return OpenAIEmbeddingFunction(
@@ -129,7 +134,7 @@ class ChromaKB(KnowledgeBase):
         )
 
     async def _get_chroma_collection(self, db_id: str):
-        """获取或创建 ChromaDB 集合"""
+        """Lấy hoặc tạo collection ChromaDB"""
         if db_id in self.collections:
             return self.collections[db_id]
 
@@ -137,7 +142,7 @@ class ChromaKB(KnowledgeBase):
             return None
 
         try:
-            # 创建集合
+            # Tạo collection
             collection = await self._create_kb_instance(db_id, {})
             await self._initialize_kb_instance(collection)
 
@@ -150,31 +155,31 @@ class ChromaKB(KnowledgeBase):
             return None
 
     def _split_text_into_chunks(self, text: str, file_id: str, filename: str, params: dict) -> list[dict]:
-        """将文本分割成块"""
-        # 检查是否使用QA分割模式
+        """Chia văn bản thành các khối"""
+        # Kiểm tra xem có sử dụng chế độ chia QA không
         use_qa_split = params.get("use_qa_split", False)
 
         if use_qa_split:
-            # 使用QA分割模式
+            # Sử dụng chế độ chia QA
             qa_separator = params.get("qa_separator", "\n\n\n")
             chunks = split_text_into_qa_chunks(text, file_id, filename, qa_separator, params)
         else:
-            # 使用传统分割模式
+            # Sử dụng chế độ chia truyền thống
             chunks = split_text_into_chunks(text, file_id, filename, params)
 
-        # 为 ChromaDB 添加特定的 metadata 格式
+        # Thêm định dạng metadata cụ thể cho ChromaDB
         for chunk in chunks:
             chunk["metadata"] = {
                 "source": chunk["source"],
                 "chunk_id": chunk["chunk_id"],
                 "full_doc_id": file_id,
-                "chunk_type": chunk.get("chunk_type", "normal"),  # 添加chunk类型标识
+                "chunk_type": chunk.get("chunk_type", "normal"),  # Thêm nhận dạng loại chunk
             }
 
         return chunks
 
     async def add_content(self, db_id: str, items: list[str], params: dict | None) -> list[dict]:
-        """添加内容（文件/URL）"""
+        """Thêm nội dung (file/URL)"""
         if db_id not in self.databases_meta:
             raise ValueError(f"Database {db_id} not found")
 
@@ -186,41 +191,41 @@ class ChromaKB(KnowledgeBase):
         processed_items_info = []
 
         for item in items:
-            # 准备文件元数据
+            # Chuẩn bị metadata file
             metadata = prepare_item_metadata(item, content_type, db_id, params=params)
             file_id = metadata["file_id"]
             filename = metadata["filename"]
 
-            # 添加文件记录
+            # Thêm bản ghi file
             file_record = metadata.copy()
             self.files_meta[file_id] = file_record
             self._save_metadata()
 
             self._add_to_processing_queue(file_id)
             try:
-                # 确保params中包含db_id（ZIP文件处理需要）
+                # Đảm bảo params chứa db_id (cần cho xử lý file ZIP)
                 if params is None:
                     params = {}
                 params["db_id"] = db_id
 
-                # 根据内容类型处理内容
+                # Xử lý nội dung theo loại
                 if content_type == "file":
                     markdown_content = await process_file_to_markdown(item, params=params)
                 else:  # URL
                     markdown_content = await process_url_to_markdown(item, params=params)
 
-                # 分割文本成块
+                # Chia văn bản thành các khối
                 chunks = self._split_text_into_chunks(markdown_content, file_id, filename, params)
                 logger.info(f"Split {filename} into {len(chunks)} chunks")
 
-                # 准备向量数据库插入的数据
+                # Chuẩn bị dữ liệu để chèn vào vector database
                 if chunks:
                     documents = [chunk["content"] for chunk in chunks]
                     metadatas = [chunk["metadata"] for chunk in chunks]
                     ids = [chunk["id"] for chunk in chunks]
 
-                    # 插入到 ChromaDB - 分批处理以避免超出 OpenAI 批次大小限制
-                    batch_size = 64  # OpenAI 的最大批次大小限制
+                    # Chèn vào ChromaDB - xử lý theo batch để tránh vượt quá giới hạn batch size của OpenAI
+                    batch_size = 64  # Giới hạn batch size tối đa của OpenAI
                     total_batches = (len(chunks) + batch_size - 1) // batch_size
 
                     for i in range(0, len(chunks), batch_size):
@@ -240,13 +245,13 @@ class ChromaKB(KnowledgeBase):
 
                 logger.info(f"Inserted {content_type} {item} into ChromaDB. Done.")
 
-                # 更新状态为完成
+                # Cập nhật trạng thái thành hoàn tất
                 self.files_meta[file_id]["status"] = "done"
                 self._save_metadata()
                 file_record["status"] = "done"
 
             except Exception as e:
-                logger.error(f"处理{content_type} {item} 失败: {e}, {traceback.format_exc()}")
+                logger.error(f"Lỗi khi xử lý {content_type} {item}: {e}, {traceback.format_exc()}")
                 self.files_meta[file_id]["status"] = "failed"
                 self._save_metadata()
                 file_record["status"] = "failed"
@@ -258,7 +263,7 @@ class ChromaKB(KnowledgeBase):
         return processed_items_info
 
     async def update_content(self, db_id: str, file_ids: list[str], params: dict | None = None) -> list[dict]:
-        """更新内容 - 根据file_ids重新解析文件并更新向量库"""
+        """Cập nhật nội dung - Phân tích lại file theo file_ids và cập nhật vector database"""
         if db_id not in self.databases_meta:
             raise ValueError(f"Database {db_id} not found")
 
@@ -266,14 +271,14 @@ class ChromaKB(KnowledgeBase):
         if not collection:
             raise ValueError(f"Failed to get ChromaDB collection for {db_id}")
 
-        # 处理默认参数
+        # Xử lý tham số mặc định
         if params is None:
             params = {}
         content_type = params.get("content_type", "file")
         processed_items_info = []
 
         for file_id in file_ids:
-            # 从元数据中获取文件信息
+            # Lấy thông tin file từ metadata
             if file_id not in self.files_meta:
                 logger.warning(f"File {file_id} not found in metadata, skipping")
                 continue
@@ -286,25 +291,25 @@ class ChromaKB(KnowledgeBase):
                 logger.warning(f"File path not found for {file_id}, skipping")
                 continue
 
-            # 添加到处理队列
+            # Thêm vào hàng đợi xử lý
             self._add_to_processing_queue(file_id)
 
             try:
-                # 更新状态为处理中
+                # Cập nhật trạng thái thành đang xử lý
                 self.files_meta[file_id]["processing_params"] = params.copy()
                 self.files_meta[file_id]["status"] = "processing"
                 self._save_metadata()
 
-                # 重新解析文件为 markdown
+                # Phân tích lại file thành markdown
                 if content_type == "file":
                     markdown_content = await process_file_to_markdown(file_path, params=params)
                 else:
                     markdown_content = await process_url_to_markdown(file_path, params=params)
 
-                # 先删除现有的 ChromaDB 数据（仅删除chunks，保留元数据）
+                # Xóa dữ liệu ChromaDB hiện có trước (chỉ xóa chunks, giữ lại metadata)
                 await self.delete_file_chunks_only(db_id, file_id)
 
-                # 重新生成 chunks
+                # Tạo lại chunks
                 chunks = self._split_text_into_chunks(markdown_content, file_id, filename, params)
                 logger.info(f"Split {filename} into {len(chunks)} chunks")
 
@@ -313,8 +318,8 @@ class ChromaKB(KnowledgeBase):
                     metadatas = [chunk["metadata"] for chunk in chunks]
                     ids = [chunk["id"] for chunk in chunks]
 
-                    # 插入到 ChromaDB - 分批处理以避免超出 OpenAI 批次大小限制
-                    batch_size = 64  # OpenAI 的最大批次大小限制
+                    # Chèn vào ChromaDB - xử lý theo batch để tránh vượt quá giới hạn batch size của OpenAI
+                    batch_size = 64  # Giới hạn batch size tối đa của OpenAI
                     total_batches = (len(chunks) + batch_size - 1) // batch_size
 
                     for i in range(0, len(chunks), batch_size):
@@ -334,28 +339,28 @@ class ChromaKB(KnowledgeBase):
 
                 logger.info(f"Updated {content_type} {file_path} in ChromaDB. Done.")
 
-                # 更新元数据状态
+                # Cập nhật trạng thái metadata
                 self.files_meta[file_id]["status"] = "done"
                 self._save_metadata()
 
-                # 从处理队列中移除
+                # Xóa khỏi hàng đợi xử lý
                 self._remove_from_processing_queue(file_id)
 
-                # 返回更新后的文件信息
+                # Trả về thông tin file sau khi cập nhật
                 updated_file_meta = file_meta.copy()
                 updated_file_meta["status"] = "done"
                 updated_file_meta["file_id"] = file_id
                 processed_items_info.append(updated_file_meta)
 
             except Exception as e:
-                logger.error(f"更新{content_type} {file_path} 失败: {e}, {traceback.format_exc()}")
+                logger.error(f"Lỗi khi cập nhật {content_type} {file_path}: {e}, {traceback.format_exc()}")
                 self.files_meta[file_id]["status"] = "failed"
                 self._save_metadata()
 
-                # 从处理队列中移除
+                # Xóa khỏi hàng đợi xử lý
                 self._remove_from_processing_queue(file_id)
 
-                # 返回失败的文件信息
+                # Trả về thông tin file thất bại
                 failed_file_meta = file_meta.copy()
                 failed_file_meta["status"] = "failed"
                 failed_file_meta["file_id"] = file_id
@@ -364,7 +369,7 @@ class ChromaKB(KnowledgeBase):
         return processed_items_info
 
     async def aquery(self, query_text: str, db_id: str, **kwargs) -> list[dict]:
-        """异步查询知识库"""
+        """Truy vấn knowledge base bất đồng bộ"""
         collection = await self._get_chroma_collection(db_id)
         if not collection:
             raise ValueError(f"Database {db_id} not found")
@@ -411,7 +416,7 @@ class ChromaKB(KnowledgeBase):
                     continue
 
                 metadata = metadatas[i] if i < len(metadatas) else {}
-                # 确保 file_id 在元数据中，并使用统一的键名
+                # Đảm bảo file_id có trong metadata và sử dụng tên key thống nhất
                 if "full_doc_id" in metadata:
                     metadata["file_id"] = metadata.pop("full_doc_id")
 
@@ -458,53 +463,53 @@ class ChromaKB(KnowledgeBase):
             return []
 
     async def delete_file_chunks_only(self, db_id: str, file_id: str) -> None:
-        """仅删除文件的chunks数据，保留元数据（用于更新操作）"""
+        """Chỉ xóa dữ liệu chunks của file, giữ lại metadata (dùng cho thao tác cập nhật)"""
         collection = await self._get_chroma_collection(db_id)
         if collection:
             try:
-                # 查找所有相关的chunks
+                # Tìm tất cả các chunks liên quan
                 results = collection.get(where={"full_doc_id": file_id}, include=["metadatas"])
 
-                # 删除所有相关chunks
+                # Xóa tất cả các chunks liên quan
                 if results and results.get("ids"):
                     collection.delete(ids=results["ids"])
                     logger.info(f"Deleted {len(results['ids'])} chunks for file {file_id}")
 
             except Exception as e:
                 logger.error(f"Error deleting file {file_id} from ChromaDB: {e}")
-        # 注意：这里不删除 files_meta[file_id]，保留元数据用于后续操作
+        # Lưu ý: Ở đây không xóa files_meta[file_id], giữ lại metadata cho các thao tác tiếp theo
 
     async def delete_file(self, db_id: str, file_id: str) -> None:
-        """删除文件（包括元数据）"""
-        # 先删除 ChromaDB 中的 chunks 数据
+        """Xóa file (bao gồm metadata)"""
+        # Xóa dữ liệu chunks trong ChromaDB trước
         await self.delete_file_chunks_only(db_id, file_id)
 
-        # 删除文件记录
+        # Xóa bản ghi file
         if file_id in self.files_meta:
             del self.files_meta[file_id]
             self._save_metadata()
 
     async def get_file_basic_info(self, db_id: str, file_id: str) -> dict:
-        """获取文件基本信息（仅元数据）"""
+        """Lấy thông tin cơ bản file (chỉ metadata)"""
         if file_id not in self.files_meta:
             raise Exception(f"File not found: {file_id}")
 
         return {"meta": self.files_meta[file_id]}
 
     async def get_file_content(self, db_id: str, file_id: str) -> dict:
-        """获取文件内容信息（chunks和lines）"""
+        """Lấy thông tin nội dung file (chunks và lines)"""
         if file_id not in self.files_meta:
             raise Exception(f"File not found: {file_id}")
 
-        # 使用 ChromaDB 获取chunks
+        # Sử dụng ChromaDB để lấy chunks
         content_info = {"lines": []}
         collection = await self._get_chroma_collection(db_id)
         if collection:
             try:
-                # 获取文档的所有chunks
+                # Lấy tất cả chunks của tài liệu
                 results = collection.get(where={"full_doc_id": file_id}, include=["documents", "metadatas"])
 
-                # 构建chunks数据
+                # Xây dựng dữ liệu chunks
                 doc_chunks = []
                 if results and results.get("ids"):
                     for i, chunk_id in enumerate(results["ids"]):
@@ -518,7 +523,7 @@ class ChromaKB(KnowledgeBase):
                         }
                         doc_chunks.append(chunk_data)
 
-                # 按 chunk_order_index 排序
+                # Sắp xếp theo chunk_order_index
                 doc_chunks.sort(key=lambda x: x.get("chunk_order_index", 0))
                 content_info["lines"] = doc_chunks
                 return content_info
@@ -531,11 +536,11 @@ class ChromaKB(KnowledgeBase):
         return content_info
 
     async def get_file_info(self, db_id: str, file_id: str) -> dict:
-        """获取文件完整信息（基本信息+内容信息）- 保持向后兼容"""
+        """Lấy thông tin đầy đủ file (thông tin cơ bản + thông tin nội dung) - Giữ tương thích ngược"""
         if file_id not in self.files_meta:
             raise Exception(f"File not found: {file_id}")
 
-        # 合并基本信息和内容信息
+        # Hợp nhất thông tin cơ bản và thông tin nội dung
         basic_info = await self.get_file_basic_info(db_id, file_id)
         content_info = await self.get_file_content(db_id, file_id)
 

@@ -1,17 +1,17 @@
 <template>
   <div class="database-container layout-container">
-    <HeaderComponent title="文档知识库" :loading="state.loading">
+    <HeaderComponent title="Kho Kiến Thức" :loading="state.loading">
       <template #actions>
         <a-button type="primary" @click="state.openNewDatabaseModel=true">
-          新建知识库
+          Tạo Kho Kiến Thức Mới
         </a-button>
       </template>
     </HeaderComponent>
 
-    <a-modal :open="state.openNewDatabaseModel" title="新建知识库" @ok="createDatabase" @cancel="cancelCreateDatabase" class="new-database-modal" width="800px">
+    <a-modal :open="state.openNewDatabaseModel" title="Tạo Kho Kiến Thức Mới" @ok="createDatabase" @cancel="cancelCreateDatabase" class="new-database-modal" width="800px">
 
       <!-- 知识库类型选择 -->
-      <h3>知识库类型<span style="color: var(--error-color)">*</span></h3>
+      <h3>Loại Kho Kiến Thức<span style="color: var(--error-color)">*</span></h3>
       <div class="kb-type-cards">
         <div
           v-for="(typeInfo, typeKey) in supportedKbTypes"
@@ -41,15 +41,15 @@
         />
       </div> -->
 
-      <h3>知识库名称<span style="color: var(--error-color)">*</span></h3>
-      <a-input v-model:value="newDatabase.name" placeholder="新建知识库名称" size="large" />
+      <h3>Tên Kho Kiến Thức<span style="color: var(--error-color)">*</span></h3>
+      <a-input v-model:value="newDatabase.name" placeholder="Nhập tên kho kiến thức mới" size="large" />
 
-      <h3>嵌入模型</h3>
+      <h3>Mô hình nhúng (Embedding Model)</h3>
       <a-select v-model:value="newDatabase.embed_model_name" :options="embedModelOptions" style="width: 100%;" size="large" />
 
       <!-- 仅对 LightRAG 提供语言选择和LLM选择 -->
       <div v-if="newDatabase.kb_type === 'lightrag'">
-        <h3 style="margin-top: 20px;">语言</h3>
+        <h3 style="margin-top: 20px;">Ngôn ngữ</h3>
         <a-select
           v-model:value="newDatabase.language"
           :options="languageOptions"
@@ -58,35 +58,35 @@
           :dropdown-match-select-width="false"
         />
 
-        <h3 style="margin-top: 20px;">语言模型 (LLM)</h3>
-        <p style="color: var(--gray-700); font-size: 14px;">可以在设置中配置语言模型</p>
+        <h3 style="margin-top: 20px;">Mô hình ngôn ngữ (LLM)</h3>
+        <p style="color: var(--gray-700); font-size: 14px;">Có thể cấu hình mô hình ngôn ngữ trong phần cài đặt</p>
         <ModelSelectorComponent
           :model_spec="llmModelSpec"
-          placeholder="请选择模型"
+          placeholder="Vui lòng chọn mô hình"
           @select-model="handleLLMSelect"
           size="large"
           style="width: 100%; height: 60px;"
         />
       </div>
 
-      <h3 style="margin-top: 20px;">知识库描述</h3>
-      <p style="color: var(--gray-700); font-size: 14px;">在智能体流程中，这里的描述会作为工具的描述。智能体会根据知识库的标题和描述来选择合适的工具。所以这里描述的越详细，智能体越容易选择到合适的工具。</p>
+      <h3 style="margin-top: 20px;">Mô tả kho kiến thức</h3>
+      <p style="color: var(--gray-700); font-size: 14px;">Trong quy trình của Agent, mô tả này sẽ được sử dụng làm mô tả công cụ. Agent sẽ dựa vào tiêu đề và mô tả của kho kiến thức để chọn công cụ phù hợp. Vì vậy, mô tả càng chi tiết thì Agent càng dễ chọn đúng công cụ.</p>
       <a-textarea
         v-model:value="newDatabase.description"
-        placeholder="新建知识库描述"
+        placeholder="Nhập mô tả cho kho kiến thức mới"
         :auto-size="{ minRows: 5, maxRows: 10 }"
       />
 
-      <h3 style="margin-top: 20px;">隐私设置</h3>
+      <h3 style="margin-top: 20px;">Cài đặt quyền riêng tư</h3>
       <div class="privacy-config">
         <a-switch
           v-model:checked="newDatabase.is_private"
-          checked-children="私有"
-          un-checked-children="公开"
+          checked-children="Riêng tư"
+          un-checked-children="Công khai"
           size="default"
         />
-        <span style="margin-left: 12px;">设置为私有知识库</span>
-        <a-tooltip title="在部分智能体的设计中，可以根据隐私标志来决定启用什么模型和策略。例如，对于私有知识库，可以选择更严格的数据处理和访问控制策略，以保护敏感信息的安全性和隐私性。">
+        <span style="margin-left: 12px;">Đặt làm kho kiến thức riêng tư</span>
+        <a-tooltip title="Trong thiết kế của một số Agent, có thể dựa vào cờ riêng tư để quyết định mô hình và chiến lược nào được kích hoạt. Ví dụ: đối với kho kiến thức riêng tư, có thể chọn các chiến lược xử lý dữ liệu và kiểm soát truy cập nghiêm ngặt hơn để bảo vệ an toàn và quyền riêng tư của thông tin nhạy cảm.">
           <InfoCircleOutlined style="margin-left: 8px; color: var(--gray-500); cursor: help;" />
         </a-tooltip>
       </div>
@@ -97,8 +97,8 @@
       >
         <div class="reranker-row">
           <div class="reranker-title">
-            <span>启用重排序</span>
-            <a-tooltip title="向量检索后使用交叉编码模型对候选文档重新排序，提升召回质量。">
+            <span>Bật sắp xếp lại (Rerank)</span>
+            <a-tooltip title="Sử dụng mô hình Cross-Encoder để sắp xếp lại các tài liệu ứng viên sau khi truy xuất vector, giúp nâng cao chất lượng kết quả.">
               <QuestionCircleOutlined class="hint-icon" />
             </a-tooltip>
           </div>
@@ -111,21 +111,21 @@
         <transition name="fade">
           <div v-if="newDatabase.reranker.enabled" class="reranker-form">
             <div class="form-field">
-              <label>重排序模型</label>
+              <label>Mô hình sắp xếp lại (Reranker)</label>
               <a-select
                 v-model:value="newDatabase.reranker.model"
                 :options="rerankerOptions"
-                placeholder="选择重排序模型"
+                placeholder="Chọn mô hình sắp xếp lại"
                 :disabled="rerankerOptions.length === 0"
               />
               <p class="field-hint" v-if="rerankerOptions.length === 0">
-                暂无可用模型，请在系统配置中添加。
+                Chưa có mô hình khả dụng, vui lòng thêm trong cấu hình hệ thống.
               </p>
             </div>
 
             <div class="form-grid">
               <div class="form-field">
-                <label>召回数量</label>
+                <label>Số lượng truy xuất (Top K)</label>
                 <a-input-number
                   v-model:value="newDatabase.reranker.recall_top_k"
                   :min="10"
@@ -133,32 +133,32 @@
                   :step="5"
                   style="width: 100%;"
                 />
-                <p class="field-hint">向量检索阶段保留的候选数量</p>
+                <p class="field-hint">Số lượng ứng viên được giữ lại trong giai đoạn truy xuất vector</p>
               </div>
               <div class="form-field">
-                <label>最终返回数</label>
+                <label>Số lượng trả về cuối cùng</label>
                 <a-input-number
                   v-model:value="newDatabase.reranker.final_top_k"
                   :min="1"
                   :max="100"
                   style="width: 100%;"
                 />
-                <p class="field-hint">重排序后返回给前端的文档数量</p>
+                <p class="field-hint">Số lượng tài liệu trả về cho frontend sau khi sắp xếp lại</p>
               </div>
             </div>
           </div>
         </transition>
       </div>
       <template #footer>
-        <a-button key="back" @click="cancelCreateDatabase">取消</a-button>
-        <a-button key="submit" type="primary" :loading="state.creating" @click="createDatabase">创建</a-button>
+        <a-button key="back" @click="cancelCreateDatabase">Hủy</a-button>
+        <a-button key="submit" type="primary" :loading="state.creating" @click="createDatabase">Tạo</a-button>
       </template>
     </a-modal>
 
     <!-- 加载状态 -->
     <div v-if="state.loading" class="loading-container">
       <a-spin size="large" />
-      <p>正在加载知识库...</p>
+      <p>Đang tải kho kiến thức...</p>
     </div>
 
     <!-- 数据库列表 -->
@@ -172,7 +172,7 @@
         <LockOutlined
           v-if="database.metadata?.is_private"
           class="private-lock-icon"
-          title="私有知识库"
+          title="Kho kiến thức riêng tư"
         />
         <div class="top">
           <div class="icon">
@@ -181,7 +181,7 @@
           <div class="info">
             <h3>{{ database.name }}</h3>
             <p>
-              <span>{{ database.files ? Object.keys(database.files).length : 0 }} 文件</span>
+              <span>{{ database.files ? Object.keys(database.files).length : 0 }} tài liệu</span>
               <span class="created-time-inline" v-if="database.created_at">
                 • {{ formatCreatedTime(database.created_at) }}
               </span>
@@ -191,7 +191,7 @@
         <!-- <a-tooltip :title="database.description || '暂无描述'">
           <p class="description">{{ database.description || '暂无描述' }}</p>
         </a-tooltip> -->
-        <p class="description">{{ database.description || '暂无描述' }}</p>
+        <p class="description">{{ database.description || 'Chưa có mô tả' }}</p>
         <div class="tags">
           <a-tag color="blue" v-if="database.embed_info?.name">{{ database.embed_info.name }}</a-tag>
           <!-- <a-tag color="green" v-if="database.embed_info?.dimension">{{ database.embed_info.dimension }}</a-tag> -->
@@ -244,6 +244,7 @@ const embedModelOptions = computed(() => {
 const languageOptions = [
   { label: '英语 English', value: 'English' },
   { label: '中文 Chinese', value: 'Chinese' },
+  { label: 'Tiếng Việt Vietnamese', value: 'Vietnamese' },
   { label: '日语 Japanese', value: 'Japanese' },
   { label: '韩语 Korean', value: 'Korean' },
   { label: '德语 German', value: 'German' },
@@ -303,13 +304,13 @@ const loadSupportedKbTypes = async () => {
   try {
     const data = await typeApi.getKnowledgeBaseTypes()
     supportedKbTypes.value = data.kb_types
-    console.log('支持的知识库类型:', supportedKbTypes.value)
+    console.log('Các loại kho kiến thức được hỗ trợ:', supportedKbTypes.value)
   } catch (error) {
-    console.error('加载知识库类型失败:', error)
-    // 如果加载失败，设置默认类型
+    console.error('Tải loại kho kiến thức thất bại:', error)
+    // Nếu tải thất bại, đặt loại mặc định
     supportedKbTypes.value = {
       lightrag: {
-        description: "基于图检索的知识库，支持实体关系构建和复杂查询",
+        description: "Kho kiến thức dựa trên truy xuất đồ thị, hỗ trợ xây dựng quan hệ thực thể và truy vấn phức tạp",
         class_name: "LightRagKB"
       }
     }
@@ -336,9 +337,9 @@ const loadDatabases = () => {
       state.loading = false
     })
     .catch(error => {
-      console.error('加载数据库列表失败:', error);
+      console.error('Tải danh sách cơ sở dữ liệu thất bại:', error);
       if (error.message.includes('权限')) {
-        message.error('需要管理员权限访问知识库')
+        message.error('Cần quyền quản trị viên để truy cập kho kiến thức')
       }
       state.loading = false
     })
@@ -400,9 +401,9 @@ const getKbTypeColor = (type) => {
 
 const getKbTypeFeature = (type) => {
   const features = {
-    lightrag: '图结构索引',
-    chroma: '轻量向量',
-    milvus: '生产级部署'
+    lightrag: 'Chỉ mục cấu trúc đồ thị',
+    chroma: 'Vector nhẹ',
+    milvus: 'Triển khai cấp sản xuất'
   }
   return features[type] || ''
 }
@@ -418,29 +419,29 @@ const formatCreatedTime = (createdAt) => {
   const diffInDays = today.diff(createdDay, 'day')
 
   if (diffInDays === 0) {
-    return '今天创建'
+    return 'Tạo hôm nay'
   }
   if (diffInDays === 1) {
-    return '昨天创建'
+    return 'Tạo hôm qua'
   }
   if (diffInDays < 7) {
-    return `${diffInDays} 天前创建`
+    return `${diffInDays} ngày trước`
   }
   if (diffInDays < 30) {
     const weeks = Math.floor(diffInDays / 7)
-    return `${weeks} 周前创建`
+    return `${weeks} tuần trước`
   }
   if (diffInDays < 365) {
     const months = Math.floor(diffInDays / 30)
-    return `${months} 个月前创建`
+    return `${months} tháng trước`
   }
   const years = Math.floor(diffInDays / 365)
-  return `${years} 年前创建`
+    return `${years} năm trước`
 }
 
-// 处理知识库类型改变
+// Xử lý thay đổi loại kho kiến thức
 const handleKbTypeChange = (type) => {
-  console.log('知识库类型改变:', type)
+  console.log('Thay đổi loại kho kiến thức:', type)
   resetNewDatabase()
   newDatabase.kb_type = type
   if (!['chroma', 'milvus'].includes(type)) {
@@ -448,9 +449,9 @@ const handleKbTypeChange = (type) => {
   }
 }
 
-// 处理LLM选择
+// Xử lý chọn LLM
 const handleLLMSelect = (spec) => {
-  console.log('LLM选择:', spec)
+  console.log('Chọn LLM:', spec)
   if (typeof spec !== 'string' || !spec) return
 
   const index = spec.indexOf('/')
@@ -463,12 +464,12 @@ const handleLLMSelect = (spec) => {
 
 const createDatabase = () => {
   if (!newDatabase.name?.trim()) {
-    message.error('数据库名称不能为空')
+    message.error('Tên cơ sở dữ liệu không được để trống')
     return
   }
 
   if (!newDatabase.kb_type) {
-    message.error('请选择知识库类型')
+    message.error('Vui lòng chọn loại kho kiến thức')
     return
   }
 
@@ -492,7 +493,7 @@ const createDatabase = () => {
 
     if (newDatabase.reranker.enabled) {
       if (!newDatabase.reranker.model) {
-        message.error('请选择重排序模型')
+        message.error('Vui lòng chọn mô hình sắp xếp lại')
         state.creating = false
         return
       }
@@ -518,14 +519,14 @@ const createDatabase = () => {
 
   databaseApi.createDatabase(requestData)
     .then(data => {
-      console.log('创建成功:', data)
+      console.log('Tạo thành công:', data)
       loadDatabases()
       resetNewDatabase()
-      message.success('创建成功')
+      message.success('Tạo thành công')
     })
     .catch(error => {
-      console.error('创建数据库失败:', error)
-      message.error(error.message || '创建失败')
+      console.error('Tạo cơ sở dữ liệu thất bại:', error)
+      message.error(error.message || 'Tạo thất bại')
     })
     .finally(() => {
       state.creating = false

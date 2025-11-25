@@ -1,10 +1,10 @@
 <template>
   <div class="web-search-result">
     <div class="search-header">
-      <h4><GlobalOutlined /> 网页搜索结果</h4>
+      <h4><GlobalOutlined /> Kết quả tìm kiếm web</h4>
       <div class="search-meta">
-        <span class="query-text">查询: {{ data.query }}</span>
-        <span class="response-time">响应时间: {{ data.response_time }}s</span>
+        <span class="query-text">Truy vấn: {{ data.query }}</span>
+        <span class="response-time">Thời gian phản hồi: {{ data.response_time }}s</span>
       </div>
     </div>
 
@@ -20,7 +20,7 @@
               {{ result.title }}
             </a>
           </h5>
-          <span class="result-score">相关度: {{ (result.score * 100).toFixed(1) }}%</span>
+          <span class="result-score">Độ liên quan: {{ (result.score * 100).toFixed(1) }}%</span>
         </div>
 
         <div class="result-meta">
@@ -37,7 +37,7 @@
     </div>
 
     <div v-if="data.results.length === 0" class="no-results">
-      <p>未找到相关搜索结果</p>
+      <p>Không tìm thấy kết quả tìm kiếm liên quan</p>
     </div>
   </div>
 </template>

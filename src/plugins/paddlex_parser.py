@@ -1,7 +1,7 @@
 """
-PaddleX 文档解析器
+PaddleX document parser
 
-使用 PaddleX PP-StructureV3 进行文档版面解析和内容提取
+Sử dụng PaddleX PP-StructureV3 để phân tích layout và trích xuất nội dung document
 """
 
 import base64
@@ -17,7 +17,7 @@ from src.utils import logger
 
 
 class PaddleXDocumentParser(BaseDocumentProcessor):
-    """PaddleX 文档解析器 - 使用 PP-StructureV3 进行版面解析"""
+    """PaddleX document parser - Sử dụng PP-StructureV3 để phân tích layout"""
 
     def __init__(self, server_url: str | None = None):
         self.server_url = server_url or os.getenv("PADDLEX_URI") or "http://localhost:8080"
@@ -28,31 +28,31 @@ class PaddleXDocumentParser(BaseDocumentProcessor):
         return "paddlex_ocr"
 
     def get_supported_extensions(self) -> list[str]:
-        """PaddleX 支持 PDF 和多种图像格式"""
+        """PaddleX hỗ trợ PDF và nhiều định dạng hình ảnh"""
         return [".pdf", ".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif"]
 
     def _encode_file_to_base64(self, file_path: str) -> str:
-        """将文件编码为Base64"""
+        """Encode file thành Base64"""
         with open(file_path, "rb") as file:
             encoded = base64.b64encode(file.read()).decode("utf-8")
             return encoded
 
     def _process_file_input(self, file_input: str) -> str:
-        """处理文件输入：本地文件路径、URL或Base64内容"""
-        # 检查是否为本地文件路径
+        """Xử lý file input: đường dẫn file local, URL hoặc nội dung Base64"""
+        # Kiểm tra xem có phải đường dẫn file local không
         if os.path.exists(file_input):
-            logger.info(f"📁 检测到本地文件: {file_input}")
-            logger.info(f"📏 文件大小: {os.path.getsize(file_input) / 1024 / 1024:.2f} MB")
+            logger.info(f"📁 Phát hiện file local: {file_input}")
+            logger.info(f"📏 Kích thước file: {os.path.getsize(file_input) / 1024 / 1024:.2f} MB")
             return self._encode_file_to_base64(file_input)
 
-        # 检查是否为URL
+        # Kiểm tra xem có phải URL không
         elif file_input.startswith(("http://", "https://")):
-            logger.info(f"🌐 检测到URL: {file_input}")
+            logger.info(f"🌐 Phát hiện URL: {file_input}")
             return file_input
 
-        # 否则假设为Base64编码内容
+        # Nếu không thì giả định là nội dung Base64
         else:
-            logger.info(f"📝 假设为Base64编码内容，长度: {len(file_input)} 字符")
+            logger.info(f"📝 Giả định là nội dung Base64, độ dài: {len(file_input)} ký tự")
             return file_input
 
     def _call_layout_api(
@@ -64,12 +64,12 @@ class PaddleXDocumentParser(BaseDocumentProcessor):
         use_seal_recognition: bool = False,
         **kwargs,
     ) -> dict[str, Any]:
-        """调用PaddleX版面解析API"""
-        # 处理文件输入
+        """Gọi PaddleX layout parsing API"""
+        # Xử lý file input
         processed_file_input = self._process_file_input(file_input)
         payload = {"file": processed_file_input}
 
-        # 添加核心参数
+        # Thêm các tham số core
         optional_params = {
             "fileType": file_type,
             "useTableRecognition": use_table_recognition,
@@ -77,12 +77,12 @@ class PaddleXDocumentParser(BaseDocumentProcessor):
             "useSealRecognition": use_seal_recognition,
         }
 
-        # 添加非空参数
+        # Thêm các tham số không rỗng
         for key, value in optional_params.items():
             if value is not None:
                 payload[key] = value
 
-        # 添加其他kwargs参数
+        # Thêm các tham số kwargs khác
         for key, value in kwargs.items():
             if value is not None:
                 payload[key] = value
@@ -92,7 +92,7 @@ class PaddleXDocumentParser(BaseDocumentProcessor):
         if response.status_code == 200:
             return response.json()
         else:
-            error_msg = f"PaddleX API请求失败: {response.status_code}"
+            error_msg = f"PaddleX API request thất bại: {response.status_code}"
             try:
                 error_result = response.json()
                 raise DocumentParserException(f"{error_msg}: {error_result}", self.get_service_name(), "api_error")
@@ -100,8 +100,8 @@ class PaddleXDocumentParser(BaseDocumentProcessor):
                 raise DocumentParserException(f"{error_msg}: {response.text}", self.get_service_name(), "api_error")
 
     def _parse_api_result(self, api_result: dict[str, Any], file_path: str) -> dict[str, Any]:
-        """解析API返回结果"""
-        # 基本信息
+        """Parse kết quả trả về từ API"""
+        # Thông tin cơ bản
         parsed_result = {
             "success": True,
             "file_path": file_path,
@@ -116,38 +116,38 @@ class PaddleXDocumentParser(BaseDocumentProcessor):
         result_data = api_result.get("result", {})
         layout_results = result_data.get("layoutParsingResults", [])
 
-        # 数据信息
+        # Thông tin dữ liệu
         parsed_result["total_pages"] = len(layout_results)
 
-        # 统计信息
+        # Thông tin thống kê
         total_tables = 0
         total_formulas = 0
         all_text_content = []
 
-        # 解析每页结果
+        # Parse kết quả từng trang
         for page_result in layout_results:
-            # Markdown内容
+            # Nội dung Markdown
             if "markdown" in page_result:
                 markdown = page_result["markdown"]
                 if markdown.get("text"):
                     all_text_content.append(markdown["text"])
 
-            # 详细识别结果
+            # Kết quả nhận dạng chi tiết
             if "prunedResult" in page_result:
                 pruned = page_result["prunedResult"]
 
-                # 表格识别
+                # Nhận dạng bảng
                 table_result = pruned.get("table_result", [])
                 total_tables += len(table_result)
 
-                # 公式识别
+                # Nhận dạng công thức
                 formula_result = pruned.get("formula_result", [])
                 total_formulas += len(formula_result)
 
-        # 汇总全文内容
+        # Tổng hợp nội dung toàn văn
         parsed_result["full_text"] = "\n\n".join(all_text_content)
 
-        # 汇总统计信息
+        # Tổng hợp thông tin thống kê
         parsed_result["summary"] = {
             "total_tables": total_tables,
             "total_formulas": total_formulas,
@@ -157,82 +157,82 @@ class PaddleXDocumentParser(BaseDocumentProcessor):
         return parsed_result
 
     def check_health(self) -> dict:
-        """检查 PaddleX 服务健康状态"""
+        """Kiểm tra trạng thái sức khỏe của service PaddleX"""
         try:
             response = requests.get(f"{self.base_url}/health", timeout=5)
 
             if response.status_code == 200:
                 return {
                     "status": "healthy",
-                    "message": "PaddleX 服务运行正常",
+                    "message": "Service PaddleX đang chạy bình thường",
                     "details": {"server_url": self.server_url},
                 }
             else:
                 return {
                     "status": "unhealthy",
-                    "message": f"PaddleX 服务响应异常: {response.status_code}",
+                    "message": f"Service PaddleX phản hồi bất thường: {response.status_code}",
                     "details": {"server_url": self.server_url},
                 }
 
         except requests.exceptions.ConnectionError:
             return {
                 "status": "unavailable",
-                "message": "PaddleX 服务无法连接,请检查服务是否启动",
+                "message": "Không thể kết nối service PaddleX, vui lòng kiểm tra service đã khởi động chưa",
                 "details": {"server_url": self.server_url},
             }
         except requests.exceptions.Timeout:
             return {
                 "status": "timeout",
-                "message": "PaddleX 服务连接超时",
+                "message": "Kết nối service PaddleX timeout",
                 "details": {"server_url": self.server_url},
             }
         except Exception as e:
             return {
                 "status": "error",
-                "message": f"PaddleX 健康检查失败: {str(e)}",
+                "message": f"Kiểm tra sức khỏe PaddleX thất bại: {str(e)}",
                 "details": {"server_url": self.server_url, "error": str(e)},
             }
 
     def process_file(self, file_path: str, params: dict | None = None) -> str:
         """
-        使用 PaddleX 处理文档
+        Xử lý document bằng PaddleX
 
         Args:
-            file_path: 文件路径
-            params: 处理参数
-                - use_table_recognition: 启用表格识别 (默认: True)
-                - use_formula_recognition: 启用公式识别 (默认: True)
-                - use_seal_recognition: 启用印章识别 (默认: False)
+            file_path: Đường dẫn file
+            params: Tham số xử lý
+                - use_table_recognition: Bật nhận dạng bảng (mặc định: True)
+                - use_formula_recognition: Bật nhận dạng công thức (mặc định: True)
+                - use_seal_recognition: Bật nhận dạng con dấu (mặc định: False)
 
         Returns:
-            str: 提取的 Markdown 文本
+            str: Văn bản Markdown được trích xuất
         """
         if not os.path.exists(file_path):
-            raise DocumentParserException(f"文件不存在: {file_path}", self.get_service_name(), "file_not_found")
+            raise DocumentParserException(f"File không tồn tại: {file_path}", self.get_service_name(), "file_not_found")
 
         file_ext = Path(file_path).suffix.lower()
         if not self.supports_file_type(file_ext):
             raise DocumentParserException(
-                f"不支持的文件类型: {file_ext}", self.get_service_name(), "unsupported_file_type"
+                f"Loại file không được hỗ trợ: {file_ext}", self.get_service_name(), "unsupported_file_type"
             )
 
-        # 先检查服务健康状态
+        # Kiểm tra trạng thái sức khỏe service trước
         health = self.check_health()
         if health["status"] != "healthy":
             raise DocumentParserException(
-                f"PaddleX 服务不可用: {health['message']}", self.get_service_name(), health["status"]
+                f"Service PaddleX không khả dụng: {health['message']}", self.get_service_name(), health["status"]
             )
 
         try:
             start_time = time.time()
             params = params or {}
 
-            # 判断文件类型
+            # Xác định loại file
             file_type = 0 if file_ext == ".pdf" else 1
 
-            logger.info(f"PaddleX 开始处理: {os.path.basename(file_path)}")
+            logger.info(f"PaddleX bắt đầu xử lý: {os.path.basename(file_path)}")
 
-            # 调用API
+            # Gọi API
             api_result = self._call_layout_api(
                 file_input=file_path,
                 file_type=file_type,
@@ -241,23 +241,23 @@ class PaddleXDocumentParser(BaseDocumentProcessor):
                 use_seal_recognition=params.get("use_seal_recognition", False),
             )
 
-            # 检查API调用是否成功
+            # Kiểm tra API call có thành công không
             if api_result.get("errorCode") != 0:
                 raise DocumentParserException(
-                    f"PaddleX API错误: {api_result.get('errorMsg', '未知错误')}", self.get_service_name(), "api_error"
+                    f"Lỗi PaddleX API: {api_result.get('errorMsg', 'Lỗi không xác định')}", self.get_service_name(), "api_error"
                 )
 
-            # 解析结果
+            # Parse kết quả
             result = self._parse_api_result(api_result, file_path)
             text = result.get("full_text", "")
 
             processing_time = time.time() - start_time
-            logger.info(f"PaddleX 处理成功: {os.path.basename(file_path)} - {len(text)} 字符 ({processing_time:.2f}s)")
+            logger.info(f"PaddleX xử lý thành công: {os.path.basename(file_path)} - {len(text)} ký tự ({processing_time:.2f}s)")
 
-            # 记录统计信息
+            # Ghi thông tin thống kê
             summary = result.get("summary", {})
             if summary:
-                logger.info(f"  统计: {summary.get('total_tables', 0)} 表格, {summary.get('total_formulas', 0)} 公式")
+                logger.info(f"  Thống kê: {summary.get('total_tables', 0)} bảng, {summary.get('total_formulas', 0)} công thức")
 
             return text
 
@@ -265,6 +265,6 @@ class PaddleXDocumentParser(BaseDocumentProcessor):
             raise
         except Exception as e:
             processing_time = time.time() - start_time
-            error_msg = f"PaddleX 处理失败: {str(e)}"
+            error_msg = f"PaddleX xử lý thất bại: {str(e)}"
             logger.error(f"{error_msg} ({processing_time:.2f}s)")
             raise DocumentParserException(error_msg, self.get_service_name(), "processing_failed")

@@ -2,7 +2,11 @@ from langchain.agents import create_agent
 
 from src import config
 from src.agents.common import BaseAgent, get_mcp_tools, load_chat_model
-from src.agents.common.middlewares import context_aware_prompt, context_based_model
+from src.agents.common.middlewares import (
+    context_aware_prompt,
+    context_based_model,
+    context_window_manager,
+)
 from src.agents.common.toolkits.mysql import get_mysql_tools
 from src.utils import logger
 
@@ -15,8 +19,8 @@ _mcp_servers = {
 
 
 class SqlReporterAgent(BaseAgent):
-    name = "数据库报表助手"
-    description = "一个能够生成 SQL 查询报告的智能体助手。同时调用 Charts MCP 生成图表。"
+    name = "Trợ lý báo cáo database"
+    description = "Một agent trợ lý có thể tạo báo cáo SQL query. Đồng thời gọi Charts MCP để tạo biểu đồ."
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -30,14 +34,18 @@ class SqlReporterAgent(BaseAgent):
         if self.graph:
             return self.graph
 
-        # 创建 SqlReporterAgent
+        # Tạo SqlReporterAgent
         graph = create_agent(
-            model=load_chat_model(config.default_model),  # 默认模型，会被 middleware 覆盖
+            model=load_chat_model(config.default_model),  # Model mặc định, sẽ bị middleware ghi đè
             tools=await self.get_tools(),
-            middleware=[context_aware_prompt, context_based_model],
+            middleware=[
+                context_aware_prompt,
+                context_based_model,
+                context_window_manager,  # Quản lý context window để tránh vượt quá token limit
+            ],
             checkpointer=await self._get_checkpointer(),
         )
 
         self.graph = graph
-        logger.info("SqlReporterAgent 构建成功")
+        logger.info("SqlReporterAgent đã được build thành công")
         return graph

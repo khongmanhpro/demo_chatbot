@@ -33,7 +33,7 @@
     <!-- 默认的原始数据展示 -->
     <div v-else class="default-result">
       <!-- <div class="default-header">
-        <h4><ToolOutlined /> {{ toolName }} 执行结果</h4>
+        <h4><ToolOutlined /> {{ toolName }} Kết quả thực thi</h4>
       </div> -->
       <div class="default-content">
         <pre>{{ formatData(parsedData) }}</pre>

@@ -8,16 +8,16 @@ from .implementations.lightrag import LightRagKB
 from .implementations.milvus import MilvusKB
 from .manager import KnowledgeBaseManager
 
-# 注册知识库类型
-KnowledgeBaseFactory.register("chroma", ChromaKB, {"description": "基于 ChromaDB 的轻量级向量知识库，适合开发和小规模"})
-KnowledgeBaseFactory.register("milvus", MilvusKB, {"description": "基于 Milvus 的生产级向量知识库，适合高性能部署"})
-KnowledgeBaseFactory.register("lightrag", LightRagKB, {"description": "基于图检索的知识库，支持实体关系构建和复杂查询"})
+# Đăng ký các loại knowledge base
+KnowledgeBaseFactory.register("chroma", ChromaKB, {"description": "Vector knowledge base nhẹ dựa trên ChromaDB, phù hợp cho development và quy mô nhỏ"})
+KnowledgeBaseFactory.register("milvus", MilvusKB, {"description": "Vector knowledge base production-grade dựa trên Milvus, phù hợp cho deployment hiệu năng cao"})
+KnowledgeBaseFactory.register("lightrag", LightRagKB, {"description": "Knowledge base dựa trên graph retrieval, hỗ trợ xây dựng entity relationship và query phức tạp"})
 
-# 创建知识库管理器
+# Tạo knowledge base manager
 work_dir = os.path.join(config.save_dir, "knowledge_base_data")
 knowledge_base = KnowledgeBaseManager(work_dir)
 
-# 创建图数据库实例
+# Tạo graph database instance
 graph_base = GraphDatabase()
 
 __all__ = ["GraphDatabase", "knowledge_base", "graph_base"]

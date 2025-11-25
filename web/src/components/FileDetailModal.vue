@@ -9,7 +9,7 @@
   >
     <template #title>
       <div class="modal-title-wrapper">
-        <span>{{ file?.filename || '文件详情' }}</span>
+        <span>{{ file?.filename || 'Chi tiết tệp' }}</span>
         <div class="download-buttons" v-if="file">
           <a-button
             type="text"
@@ -19,7 +19,7 @@
             :disabled="!file.file_id"
             :icon="h(DownloadOutlined)"
           >
-            下载原文
+            Tải file gốc
           </a-button>
           <a-button
             type="text"
@@ -29,7 +29,7 @@
             :disabled="!file.lines || file.lines.length === 0"
             :icon="h(DownloadOutlined)"
           >
-            下载 Markdown
+            Tải Markdown
           </a-button>
         </div>
       </div>
@@ -44,7 +44,7 @@
       </div>
 
       <div v-else class="empty-content">
-        <p>暂无文件内容</p>
+        <p>Chưa có nội dung tệp</p>
       </div>
     </div>
   </a-modal>
@@ -80,13 +80,13 @@ const afterOpenChange = (open) => {
 // 下载原文
 const handleDownloadOriginal = async () => {
   if (!file.value || !file.value.file_id) {
-    message.error('文件信息不完整');
+    message.error('Thông tin tệp không đầy đủ');
     return;
   }
 
   const dbId = store.databaseId;
   if (!dbId) {
-    message.error('无法获取数据库ID，请刷新页面后重试');
+    message.error('Không thể lấy ID cơ sở dữ liệu, vui lòng làm mới trang');
     return;
   }
 
@@ -132,10 +132,10 @@ const handleDownloadOriginal = async () => {
     link.click();
     document.body.removeChild(link);
     window.URL.revokeObjectURL(url);
-    message.success('下载成功');
+    message.success('Tải xuống thành công');
   } catch (error) {
     console.error('下载文件时出错:', error);
-    message.error(error.message || '下载文件失败');
+    message.error(error.message || 'Tải xuống thất bại');
   } finally {
     downloadingOriginal.value = false;
   }
@@ -144,7 +144,7 @@ const handleDownloadOriginal = async () => {
 // 下载 Markdown
 const handleDownloadMarkdown = () => {
   if (!file.value || !file.value.lines || file.value.lines.length === 0) {
-    message.error('没有可下载的 Markdown 内容');
+    message.error('Không có nội dung Markdown để tải');
     return;
   }
 
@@ -176,10 +176,10 @@ const handleDownloadMarkdown = () => {
     link.click();
     document.body.removeChild(link);
     window.URL.revokeObjectURL(url);
-    message.success('下载成功');
+    message.success('Tải xuống thành công');
   } catch (error) {
     console.error('下载 Markdown 时出错:', error);
-    message.error(error.message || '下载 Markdown 失败');
+    message.error(error.message || 'Tải Markdown thất bại');
   } finally {
     downloadingMarkdown.value = false;
   }

@@ -14,17 +14,17 @@ from server.utils.common_utils import log_operation
 from src.storage.minio import upload_image_to_minio
 from src.utils.datetime_utils import utc_now
 
-# 创建路由器
+# Tạo router
 auth = APIRouter(prefix="/auth", tags=["authentication"])
 
 
-# 请求和响应模型
+# Model request và response
 class Token(BaseModel):
     access_token: str
     token_type: str
     user_id: int
     username: str
-    user_id_login: str  # 用于登录的user_id
+    user_id_login: str  # user_id dùng để đăng nhập
     phone_number: str | None = None
     avatar: str | None = None
     role: str
@@ -62,7 +62,7 @@ class UserResponse(BaseModel):
 
 
 class InitializeAdmin(BaseModel):
-    user_id: str  # 直接输入用户ID
+    user_id: str  # Nhập trực tiếp user ID
     password: str
     phone_number: str | None = None
 
@@ -78,88 +78,88 @@ class UserIdGeneration(BaseModel):
 
 
 # =============================================================================
-# === 工具函数 ===
+# === Hàm tiện ích ===
 # =============================================================================
 
 
-# 路由：登录获取令牌
+# Route: Đăng nhập để lấy token
 # =============================================================================
-# === 认证分组 ===
+# === Nhóm xác thực ===
 # =============================================================================
 
 
 @auth.post("/token", response_model=Token)
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    # 查找用户 - 支持user_id和phone_number登录
-    login_identifier = form_data.username  # OAuth2表单中的username字段作为登录标识符
+    # Tìm user - hỗ trợ đăng nhập bằng user_id và phone_number
+    login_identifier = form_data.username  # Trường username trong form OAuth2 dùng làm định danh đăng nhập
 
-    # 尝试通过user_id查找
+    # Thử tìm qua user_id
     user = db.query(User).filter(User.user_id == login_identifier).first()
 
-    # 如果通过user_id没找到，尝试通过phone_number查找
+    # Nếu không tìm thấy qua user_id, thử tìm qua phone_number
     if not user:
         user = db.query(User).filter(User.phone_number == login_identifier).first()
 
-    # 如果用户不存在，为防止用户名枚举攻击，返回通用错误信息
+    # Nếu user không tồn tại, để tránh tấn công liệt kê username, trả về thông báo lỗi chung
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="登录标识或密码错误",
+            detail="Định danh đăng nhập hoặc mật khẩu sai",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # 检查用户是否已被删除
+    # Kiểm tra user đã bị xóa chưa
     if user.is_deleted:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="该账户已注销",
+            detail="Tài khoản đã bị hủy",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # 检查用户是否处于登录锁定状态
+    # Kiểm tra user có đang bị khóa đăng nhập không
     if user.is_login_locked():
         remaining_time = user.get_remaining_lock_time()
         raise HTTPException(
             status_code=status.HTTP_423_LOCKED,
-            detail=f"登录被锁定，请等待 {remaining_time} 秒后再试",
+            detail=f"Đăng nhập bị khóa, vui lòng đợi {remaining_time} giây rồi thử lại",
             headers={"WWW-Authenticate": "Bearer", "X-Lock-Remaining": str(remaining_time)},
         )
 
-    # 验证密码
+    # Xác thực mật khẩu
     if not AuthUtils.verify_password(user.password_hash, form_data.password):
-        # 密码错误，增加失败次数
+        # Mật khẩu sai, tăng số lần thất bại
         user.increment_failed_login()
         db.commit()
 
-        # 记录失败操作
-        log_operation(db, user.id if user else None, "登录失败", f"密码错误，失败次数: {user.login_failed_count}")
+        # Ghi log thao tác thất bại
+        log_operation(db, user.id if user else None, "Đăng nhập thất bại", f"Mật khẩu sai, số lần thất bại: {user.login_failed_count}")
 
-        # 检查是否需要锁定
+        # Kiểm tra xem có cần khóa không
         if user.is_login_locked():
             remaining_time = user.get_remaining_lock_time()
             raise HTTPException(
                 status_code=status.HTTP_423_LOCKED,
-                detail=f"由于多次登录失败，账户已被锁定 {remaining_time} 秒",
+                detail=f"Do nhiều lần đăng nhập thất bại, tài khoản đã bị khóa {remaining_time} giây",
                 headers={"WWW-Authenticate": "Bearer", "X-Lock-Remaining": str(remaining_time)},
             )
         else:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="用户名或密码错误",
+                detail="Tên người dùng hoặc mật khẩu sai",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-    # 登录成功，重置失败计数器
+    # Đăng nhập thành công, reset bộ đếm thất bại
     user.reset_failed_login()
     user.last_login = utc_now()
     db.commit()
 
-    # 生成访问令牌
+    # Tạo access token
     token_data = {"sub": str(user.id)}
     access_token = AuthUtils.create_access_token(token_data)
 
-    # 记录登录操作
-    log_operation(db, user.id, "登录")
+    # Ghi log thao tác đăng nhập
+    log_operation(db, user.id, "Đăng nhập")
 
     return {
         "access_token": access_token,
@@ -173,51 +173,51 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
     }
 
 
-# 路由：校验是否需要初始化管理员
+# Route: Kiểm tra xem có cần khởi tạo admin không
 @auth.get("/check-first-run")
 async def check_first_run():
     is_first_run = db_manager.check_first_run()
     return {"first_run": is_first_run}
 
 
-# 路由：初始化管理员账户
+# Route: Khởi tạo tài khoản admin
 @auth.post("/initialize", response_model=Token)
 async def initialize_admin(admin_data: InitializeAdmin, db: Session = Depends(get_db)):
-    # 检查是否是首次运行
+    # Kiểm tra xem có phải lần chạy đầu tiên không
     if not db_manager.check_first_run():
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="系统已经初始化，无法再次创建初始管理员",
+            detail="Hệ thống đã được khởi tạo, không thể tạo lại admin ban đầu",
         )
 
-    # 创建管理员账户
+    # Tạo tài khoản admin
     hashed_password = AuthUtils.hash_password(admin_data.password)
 
-    # 验证用户ID格式（只支持字母数字和下划线）
+    # Xác thực định dạng user ID (chỉ hỗ trợ chữ cái, số và dấu gạch dưới)
     if not re.match(r"^[a-zA-Z0-9_]+$", admin_data.user_id):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="用户ID只能包含字母、数字和下划线",
+            detail="User ID chỉ được chứa chữ cái, số và dấu gạch dưới",
         )
 
     if len(admin_data.user_id) < 3 or len(admin_data.user_id) > 20:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="用户ID长度必须在3-20个字符之间",
+            detail="Độ dài user ID phải từ 3-20 ký tự",
         )
 
-    # 验证手机号格式（如果提供了）
+    # Xác thực định dạng số điện thoại (nếu có cung cấp)
     if admin_data.phone_number and not is_valid_phone_number(admin_data.phone_number):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="手机号格式不正确")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Định dạng số điện thoại không đúng")
 
-    # 由于是首次初始化，直接使用输入的user_id
+    # Do là lần khởi tạo đầu tiên, sử dụng trực tiếp user_id đã nhập
     user_id = admin_data.user_id
 
     new_admin = User(
-        username=admin_data.user_id,  # username和user_id设置为相同值
+        username=admin_data.user_id,  # username và user_id đặt cùng giá trị
         user_id=user_id,
         phone_number=admin_data.phone_number,
-        avatar=None,  # 初始化时头像为空
+        avatar=None,  # Avatar để trống khi khởi tạo
         password_hash=hashed_password,
         role="superadmin",
         last_login=utc_now(),
@@ -227,12 +227,12 @@ async def initialize_admin(admin_data: InitializeAdmin, db: Session = Depends(ge
     db.commit()
     db.refresh(new_admin)
 
-    # 生成访问令牌
+    # Tạo access token
     token_data = {"sub": str(new_admin.id)}
     access_token = AuthUtils.create_access_token(token_data)
 
-    # 记录操作
-    log_operation(db, new_admin.id, "系统初始化", "创建超级管理员账户")
+    # Ghi log thao tác
+    log_operation(db, new_admin.id, "Khởi tạo hệ thống", "Tạo tài khoản super admin")
 
     return {
         "access_token": access_token,
@@ -246,9 +246,9 @@ async def initialize_admin(admin_data: InitializeAdmin, db: Session = Depends(ge
     }
 
 
-# 路由：获取当前用户信息
+# Route: Lấy thông tin user hiện tại
 # =============================================================================
-# === 用户信息分组 ===
+# === Nhóm thông tin user ===
 # =============================================================================
 
 
@@ -257,7 +257,7 @@ async def read_users_me(current_user: User = Depends(get_current_user)):
     return current_user.to_dict()
 
 
-# 路由：更新个人资料
+# Route: Cập nhật hồ sơ cá nhân
 @auth.put("/profile", response_model=UserResponse)
 async def update_profile(
     profile_data: UserProfileUpdate,
@@ -265,12 +265,12 @@ async def update_profile(
     current_user: User = Depends(get_required_user),
     db: Session = Depends(get_db),
 ):
-    """更新当前用户的个人资料"""
+    """Cập nhật hồ sơ cá nhân của user hiện tại"""
     update_details = []
 
-    # 更新用户名（仅允许修改显示名，不修改 user_id）
+    # Cập nhật username (chỉ cho phép sửa tên hiển thị, không sửa user_id)
     if profile_data.username is not None:
-        # 验证用户名格式
+        # Xác thực định dạng username
         is_valid, error_msg = validate_username(profile_data.username)
         if not is_valid:
             raise HTTPException(
@@ -278,26 +278,26 @@ async def update_profile(
                 detail=error_msg,
             )
 
-        # 检查用户名是否已被其他用户使用
+        # Kiểm tra username đã được user khác sử dụng chưa
         existing_user = (
             db.query(User).filter(User.username == profile_data.username, User.id != current_user.id).first()
         )
         if existing_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="用户名已存在",
+                detail="Username đã tồn tại",
             )
 
         current_user.username = profile_data.username
-        update_details.append(f"用户名: {profile_data.username}")
+        update_details.append(f"Username: {profile_data.username}")
 
-    # 更新手机号
+    # Cập nhật số điện thoại
     if profile_data.phone_number is not None:
-        # 如果手机号不为空，验证格式
+        # Nếu số điện thoại không rỗng, xác thực định dạng
         if profile_data.phone_number and not is_valid_phone_number(profile_data.phone_number):
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="手机号格式不正确")
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Định dạng số điện thoại không đúng")
 
-        # 检查手机号是否已被其他用户使用
+        # Kiểm tra số điện thoại đã được user khác sử dụng chưa
         if profile_data.phone_number:
             existing_phone = (
                 db.query(User)
@@ -305,23 +305,23 @@ async def update_profile(
                 .first()
             )
             if existing_phone:
-                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="手机号已被其他用户使用")
+                raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Số điện thoại đã được user khác sử dụng")
 
         current_user.phone_number = profile_data.phone_number
-        update_details.append(f"手机号: {profile_data.phone_number or '已清空'}")
+        update_details.append(f"Số điện thoại: {profile_data.phone_number or 'Đã xóa'}")
 
     db.commit()
 
-    # 记录操作
+    # Ghi log thao tác
     if update_details:
-        log_operation(db, current_user.id, "更新个人资料", f"更新个人资料: {', '.join(update_details)}", request)
+        log_operation(db, current_user.id, "Cập nhật hồ sơ", f"Cập nhật hồ sơ: {', '.join(update_details)}", request)
 
     return current_user.to_dict()
 
 
-# 路由：创建新用户（管理员权限）
+# Route: Tạo user mới (quyền admin)
 # =============================================================================
-# === 用户管理分组 ===
+# === Nhóm quản lý user ===
 # =============================================================================
 
 
@@ -329,7 +329,7 @@ async def update_profile(
 async def create_user(
     user_data: UserCreate, request: Request, current_user: User = Depends(get_admin_user), db: Session = Depends(get_db)
 ):
-    # 验证用户名
+    # Xác thực username
     is_valid, error_msg = validate_username(user_data.username)
     if not is_valid:
         raise HTTPException(
@@ -337,43 +337,43 @@ async def create_user(
             detail=error_msg,
         )
 
-    # 检查用户名是否已存在
+    # Kiểm tra username đã tồn tại chưa
     existing_user = db.query(User).filter(User.username == user_data.username).first()
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="用户名已存在",
+            detail="Username đã tồn tại",
         )
 
-    # 检查手机号是否已存在（如果提供了）
+    # Kiểm tra số điện thoại đã tồn tại chưa (nếu có cung cấp)
     if user_data.phone_number:
         existing_phone = db.query(User).filter(User.phone_number == user_data.phone_number).first()
         if existing_phone:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="手机号已存在",
+                detail="Số điện thoại đã tồn tại",
             )
 
-    # 生成唯一的user_id
+    # Tạo user_id duy nhất
     existing_user_ids = [user.user_id for user in db.query(User.user_id).all()]
     user_id = generate_unique_user_id(user_data.username, existing_user_ids)
 
-    # 创建新用户
+    # Tạo user mới
     hashed_password = AuthUtils.hash_password(user_data.password)
 
-    # 检查角色权限
-    # 超级管理员可以创建任何类型的用户
+    # Kiểm tra quyền role
+    # Super admin có thể tạo bất kỳ loại user nào
     if user_data.role == "superadmin" and current_user.role != "superadmin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="只有超级管理员才能创建超级管理员账户",
+            detail="Chỉ super admin mới có thể tạo tài khoản super admin",
         )
 
-    # 管理员只能创建普通用户
+    # Admin chỉ có thể tạo user thường
     if current_user.role == "admin" and user_data.role != "user":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="管理员只能创建普通用户账户",
+            detail="Admin chỉ có thể tạo tài khoản user thường",
         )
 
     new_user = User(
@@ -388,13 +388,13 @@ async def create_user(
     db.commit()
     db.refresh(new_user)
 
-    # 记录操作
-    log_operation(db, current_user.id, "创建用户", f"创建用户: {user_data.username}, 角色: {user_data.role}", request)
+    # Ghi log thao tác
+    log_operation(db, current_user.id, "Tạo user", f"Tạo user: {user_data.username}, role: {user_data.role}", request)
 
     return new_user.to_dict()
 
 
-# 路由：获取所有用户（管理员权限）
+# Route: Lấy tất cả user (quyền admin)
 @auth.get("/users", response_model=list[UserResponse])
 async def read_users(
     skip: int = 0, limit: int = 100, current_user: User = Depends(get_admin_user), db: Session = Depends(get_db)
@@ -403,19 +403,19 @@ async def read_users(
     return [user.to_dict() for user in users]
 
 
-# 路由：获取特定用户信息（管理员权限）
+# Route: Lấy thông tin user cụ thể (quyền admin)
 @auth.get("/users/{user_id}", response_model=UserResponse)
 async def read_user(user_id: int, current_user: User = Depends(get_admin_user), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.id == user_id, User.is_deleted == 0).first()
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="用户不存在",
+            detail="User không tồn tại",
         )
     return user.to_dict()
 
 
-# 路由：更新用户信息（管理员权限）
+# Route: Cập nhật thông tin user (quyền admin)
 @auth.put("/users/{user_id}", response_model=UserResponse)
 async def update_user(
     user_id: int,
@@ -428,54 +428,54 @@ async def update_user(
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="用户不存在",
+            detail="User không tồn tại",
         )
 
-    # 检查权限
+    # Kiểm tra quyền
     if user.role == "superadmin" and current_user.role != "superadmin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="只有超级管理员才能修改超级管理员账户",
+            detail="Chỉ super admin mới có thể sửa tài khoản super admin",
         )
 
-    # 超级管理员账户不能被降级（只能由其他超级管理员修改）
+    # Tài khoản super admin không thể bị hạ cấp (chỉ có thể được sửa bởi super admin khác)
     if user.role == "superadmin" and user_data.role and user_data.role != "superadmin" and current_user.id != user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="不能降级超级管理员账户",
+            detail="Không thể hạ cấp tài khoản super admin",
         )
 
-    # 更新信息
+    # Cập nhật thông tin
     update_details = []
 
     if user_data.username is not None:
-        # 检查用户名是否已被其他用户使用
+        # Kiểm tra username đã được user khác sử dụng chưa
         existing_user = db.query(User).filter(User.username == user_data.username, User.id != user_id).first()
         if existing_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="用户名已存在",
+                detail="Username đã tồn tại",
             )
         user.username = user_data.username
-        update_details.append(f"用户名: {user_data.username}")
+        update_details.append(f"Username: {user_data.username}")
 
     if user_data.password is not None:
         user.password_hash = AuthUtils.hash_password(user_data.password)
-        update_details.append("密码已更新")
+        update_details.append("Mật khẩu đã được cập nhật")
 
     if user_data.role is not None:
         user.role = user_data.role
-        update_details.append(f"角色: {user_data.role}")
+        update_details.append(f"Role: {user_data.role}")
 
     db.commit()
 
-    # 记录操作
-    log_operation(db, current_user.id, "更新用户", f"更新用户ID {user_id}: {', '.join(update_details)}", request)
+    # Ghi log thao tác
+    log_operation(db, current_user.id, "Cập nhật user", f"Cập nhật user ID {user_id}: {', '.join(update_details)}", request)
 
     return user.to_dict()
 
 
-# 路由：删除用户（管理员权限）
+# Route: Xóa user (quyền admin)
 @auth.delete("/users/{user_id}", response_model=dict)
 async def delete_user(
     user_id: int, request: Request, current_user: User = Depends(get_admin_user), db: Session = Depends(get_db)
@@ -484,70 +484,70 @@ async def delete_user(
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="用户不存在",
+            detail="User không tồn tại",
         )
 
-    # 检查权限
+    # Kiểm tra quyền
     if user.role == "superadmin":
-        # 只有超级管理员可以删除超级管理员
+        # Chỉ super admin mới có thể xóa super admin
         if current_user.role != "superadmin":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="只有超级管理员才能删除超级管理员账户",
+                detail="Chỉ super admin mới có thể xóa tài khoản super admin",
             )
 
-        # 检查是否是最后一个超级管理员
+        # Kiểm tra xem có phải super admin cuối cùng không
         superadmin_count = db.query(User).filter(User.role == "superadmin", User.is_deleted == 0).count()
         if superadmin_count <= 1:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="不能删除最后一个超级管理员账户",
+                detail="Không thể xóa tài khoản super admin cuối cùng",
             )
 
-    # 不能删除自己的账户
+    # Không thể xóa tài khoản của chính mình
     if user.id == current_user.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="不能删除自己的账户",
+            detail="Không thể xóa tài khoản của chính mình",
         )
 
-    # 检查是否已经被删除
+    # Kiểm tra xem đã bị xóa chưa
     if user.is_deleted:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="该用户已经被删除",
+            detail="User này đã bị xóa",
         )
 
-    deletion_detail = f"删除用户: {user.username}, ID: {user.id}, 角色: {user.role}"
+    deletion_detail = f"Xóa user: {user.username}, ID: {user.id}, role: {user.role}"
 
-    # 软删除：标记删除状态并脱敏
+    # Xóa mềm: Đánh dấu trạng thái xóa và ẩn danh
     import hashlib
 
-    # 生成4位哈希（基于user_id保证唯一性）
+    # Tạo hash 4 ký tự (dựa trên user_id để đảm bảo tính duy nhất)
     hash_suffix = hashlib.md5(user.user_id.encode()).hexdigest()[:4]
 
     user.is_deleted = 1
     user.deleted_at = utc_now()
-    user.username = f"已注销用户-{hash_suffix}"
-    user.phone_number = None  # 清空手机号，释放该手机号供其他用户使用
-    user.password_hash = "DELETED"  # 禁止登录
-    user.avatar = None  # 清空头像
+    user.username = f"User đã hủy-{hash_suffix}"
+    user.phone_number = None  # Xóa số điện thoại, giải phóng số điện thoại cho user khác sử dụng
+    user.password_hash = "DELETED"  # Cấm đăng nhập
+    user.avatar = None  # Xóa avatar
 
     db.commit()
 
-    # 记录操作
-    log_operation(db, current_user.id, "删除用户", deletion_detail, request)
+    # Ghi log thao tác
+    log_operation(db, current_user.id, "Xóa user", deletion_detail, request)
 
-    return {"success": True, "message": "用户已删除"}
+    return {"success": True, "message": "User đã được xóa"}
 
 
-# 路由：验证用户名并生成user_id
+# Route: Xác thực username và tạo user_id
 @auth.post("/validate-username", response_model=UserIdGeneration)
 async def validate_username_and_generate_user_id(
     validation_data: UsernameValidation, current_user: User = Depends(get_admin_user), db: Session = Depends(get_db)
 ):
-    """验证用户名格式并生成可用的user_id"""
-    # 验证用户名格式
+    """Xác thực định dạng username và tạo user_id khả dụng"""
+    # Xác thực định dạng username
     is_valid, error_msg = validate_username(validation_data.username)
     if not is_valid:
         raise HTTPException(
@@ -555,64 +555,64 @@ async def validate_username_and_generate_user_id(
             detail=error_msg,
         )
 
-    # 检查用户名是否已存在
+    # Kiểm tra username đã tồn tại chưa
     existing_user = db.query(User).filter(User.username == validation_data.username).first()
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="用户名已存在",
+            detail="Username đã tồn tại",
         )
 
-    # 生成唯一的user_id
+    # Tạo user_id duy nhất
     existing_user_ids = [user.user_id for user in db.query(User.user_id).all()]
     user_id = generate_unique_user_id(validation_data.username, existing_user_ids)
 
     return UserIdGeneration(username=validation_data.username, user_id=user_id, is_available=True)
 
 
-# 路由：检查user_id是否可用
+# Route: Kiểm tra user_id có khả dụng không
 @auth.get("/check-user-id/{user_id}")
 async def check_user_id_availability(
     user_id: str, current_user: User = Depends(get_admin_user), db: Session = Depends(get_db)
 ):
-    """检查user_id是否可用"""
+    """Kiểm tra user_id có khả dụng không"""
     existing_user = db.query(User).filter(User.user_id == user_id).first()
     return {"user_id": user_id, "is_available": existing_user is None}
 
 
-# 路由：上传用户头像
+# Route: Tải lên avatar user
 @auth.post("/upload-avatar")
 async def upload_user_avatar(
     file: UploadFile = File(...), current_user: User = Depends(get_required_user), db: Session = Depends(get_db)
 ):
-    """上传用户头像"""
-    # 检查文件类型
+    """Tải lên avatar user"""
+    # Kiểm tra loại file
     if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="只能上传图片文件")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Chỉ có thể tải lên file hình ảnh")
 
-    # 检查文件大小（5MB限制）
+    # Kiểm tra kích thước file (giới hạn 5MB)
     file_size = 0
     file_content = await file.read()
     file_size = len(file_content)
 
     if file_size > 5 * 1024 * 1024:  # 5MB
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="文件大小不能超过5MB")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Kích thước file không được vượt quá 5MB")
 
     try:
-        # 获取文件扩展名
+        # Lấy phần mở rộng file
         file_extension = file.filename.split(".")[-1].lower() if file.filename and "." in file.filename else "jpg"
 
-        # 上传到MinIO
+        # Tải lên MinIO
         avatar_url = upload_image_to_minio("avatar", file_content, file_extension)
 
-        # 更新用户头像
+        # Cập nhật avatar user
         current_user.avatar = avatar_url
         db.commit()
 
-        # 记录操作
-        log_operation(db, current_user.id, "上传头像", f"更新头像: {avatar_url}")
+        # Ghi log thao tác
+        log_operation(db, current_user.id, "Tải lên avatar", f"Cập nhật avatar: {avatar_url}")
 
-        return {"success": True, "avatar_url": avatar_url, "message": "头像上传成功"}
+        return {"success": True, "avatar_url": avatar_url, "message": "Tải lên avatar thành công"}
 
     except Exception as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"头像上传失败: {str(e)}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Tải lên avatar thất bại: {str(e)}")

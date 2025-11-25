@@ -12,7 +12,7 @@ from src.utils import logger
 
 @tool
 async def text_to_img_qwen(text: str) -> str:
-    """（用来测试文件存储）使用模型生成图片， 会返回图片的URL"""
+    """(Dùng để test lưu trữ file) Sử dụng model để tạo ảnh, sẽ trả về URL của ảnh"""
 
     url = "https://api.siliconflow.cn/v1/images/generations"
 
@@ -45,7 +45,7 @@ async def text_to_img_qwen(text: str) -> str:
 
 
 def get_tools() -> list[Any]:
-    """获取所有可运行的工具（给大模型使用）"""
+    """Lấy tất cả các công cụ có thể chạy (cho model lớn sử dụng)"""
     tools = get_buildin_tools()
     tools.append(text_to_img_qwen)
     tools.extend(get_mysql_tools())

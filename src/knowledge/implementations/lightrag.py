@@ -1,5 +1,14 @@
+import asyncio
 import os
 import traceback
+
+# CRITICAL: Set Milvus URI BEFORE importing LightRAG
+# This ensures LightRAG uses the correct URI from the start
+# Force localhost if not explicitly set by user
+if not os.environ.get('MILVUS_URI'):
+    os.environ['MILVUS_URI'] = 'http://localhost:19530'
+if not os.environ.get('MILVUS_TOKEN'):
+    os.environ['MILVUS_TOKEN'] = ''
 
 from lightrag import LightRAG, QueryParam
 from lightrag.kg.shared_storage import initialize_pipeline_status
@@ -17,22 +26,22 @@ from src.utils.datetime_utils import shanghai_now
 
 
 class LightRagKB(KnowledgeBase):
-    """基于 LightRAG 的知识库实现"""
+    """Triển khai knowledge base dựa trên LightRAG"""
 
     def __init__(self, work_dir: str, **kwargs):
         """
-        初始化 LightRAG 知识库
+        Khởi tạo knowledge base LightRAG
 
         Args:
-            work_dir: 工作目录
-            **kwargs: 其他配置参数
+            work_dir: Thư mục làm việc
+            **kwargs: Các tham số cấu hình khác
         """
         super().__init__(work_dir)
 
-        # 存储 LightRAG 实例映射 {db_id: LightRAG}
+        # Lưu trữ mapping instance LightRAG {db_id: LightRAG}
         self.instances: dict[str, LightRAG] = {}
 
-        # 设置 LightRAG 日志
+        # Thiết lập log LightRAG
         log_dir = os.path.join(work_dir, "logs", "lightrag")
         os.makedirs(log_dir, exist_ok=True)
         setup_logger(
@@ -44,11 +53,11 @@ class LightRagKB(KnowledgeBase):
 
     @property
     def kb_type(self) -> str:
-        """知识库类型标识"""
+        """Nhận dạng loại knowledge base"""
         return "lightrag"
 
     def delete_database(self, db_id: str) -> dict:
-        """删除数据库，同时清除Milvus和Neo4j中的数据"""
+        """Xóa database, đồng thời xóa dữ liệu trong Milvus và Neo4j"""
         # Drop Milvus collection
         try:
             milvus_uri = os.getenv("MILVUS_URI") or "http://localhost:19530"
@@ -57,7 +66,7 @@ class LightRagKB(KnowledgeBase):
 
             connections.connect(alias=connection_alias, uri=milvus_uri, token=milvus_token)
 
-            # 删除 LightRAG 创建的三个集合
+            # Xóa ba collection được tạo bởi LightRAG
             collection_names = [f"{db_id}_chunks", f"{db_id}_relationships", f"{db_id}_entities"]
             for collection_name in collection_names:
                 if utility.has_collection(collection_name, using=connection_alias):
@@ -78,7 +87,7 @@ class LightRagKB(KnowledgeBase):
         try:
             driver = GraphDatabase.driver(neo4j_uri, auth=(neo4j_username, neo4j_password))
             with driver.session() as session:
-                # 删除带有特定 db_id 标签的节点和关系
+                # Xóa các node và relationship có label db_id cụ thể
                 session.run(
                     """
                     MATCH (n:`"""
@@ -99,7 +108,7 @@ class LightRagKB(KnowledgeBase):
         return super().delete_database(db_id)
 
     async def _create_kb_instance(self, db_id: str, kb_config: dict) -> LightRAG:
-        """创建 LightRAG 实例"""
+        """Tạo instance LightRAG"""
         logger.info(f"Creating LightRAG instance for {db_id}")
 
         if db_id not in self.databases_meta:
@@ -107,22 +116,28 @@ class LightRagKB(KnowledgeBase):
 
         llm_info = self.databases_meta[db_id].get("llm_info", {})
         embed_info = self.databases_meta[db_id].get("embed_info", {})
-        # 读取在创建数据库时透传的附加参数（包括语言）
+        # Đọc các tham số bổ sung được truyền qua khi tạo database (bao gồm ngôn ngữ)
         metadata = self.databases_meta[db_id].get("metadata", {}) or {}
         addon_params = {}
         if isinstance(metadata.get("addon_params"), dict):
             addon_params.update(metadata.get("addon_params", {}))
-        # 兼容直接放在 metadata 下的 language
+        # Tương thích với language đặt trực tiếp trong metadata
         if isinstance(metadata.get("language"), str) and metadata.get("language"):
             addon_params.setdefault("language", metadata.get("language"))
-        # 默认语言从环境变量读取，默认 English
+        # Ngôn ngữ mặc định đọc từ biến môi trường, mặc định English
         addon_params.setdefault("language", os.getenv("SUMMARY_LANGUAGE") or "English")
+        
+        
+        # Milvus URI is already set at module level
+        milvus_uri = os.environ.get('MILVUS_URI', 'http://localhost:19530')
+        milvus_token = os.environ.get('MILVUS_TOKEN', '')
+        logger.info(f"Using Milvus URI: {milvus_uri} for LightRAG instance")
 
-        # 创建工作目录
+        # Tạo thư mục làm việc
         working_dir = os.path.join(self.work_dir, db_id)
         os.makedirs(working_dir, exist_ok=True)
 
-        # 创建 LightRAG 实例
+        # Tạo instance LightRAG
         rag = LightRAG(
             working_dir=working_dir,
             workspace=db_id,
@@ -139,13 +154,13 @@ class LightRagKB(KnowledgeBase):
         return rag
 
     async def _initialize_kb_instance(self, instance: LightRAG) -> None:
-        """初始化 LightRAG 实例"""
+        """Khởi tạo instance LightRAG"""
         logger.info(f"Initializing LightRAG instance for {instance.working_dir}")
         await instance.initialize_storages()
         await initialize_pipeline_status()
 
     async def _get_lightrag_instance(self, db_id: str) -> LightRAG | None:
-        """获取或创建 LightRAG 实例"""
+        """Lấy hoặc tạo instance LightRAG"""
         if db_id in self.instances:
             return self.instances[db_id]
 
@@ -153,10 +168,10 @@ class LightRagKB(KnowledgeBase):
             return None
 
         try:
-            # 创建实例
+            # Tạo instance
             rag = await self._create_kb_instance(db_id, {})
 
-            # 异步初始化存储
+            # Khởi tạo storage bất đồng bộ
             await self._initialize_kb_instance(rag)
 
             self.instances[db_id] = rag
@@ -168,10 +183,10 @@ class LightRagKB(KnowledgeBase):
             return None
 
     def _get_llm_func(self, llm_info: dict):
-        """获取 LLM 函数"""
+        """Lấy hàm LLM"""
         from src.models import select_model
 
-        # 如果用户选择了LLM，使用用户选择的；否则使用环境变量默认值
+        # Nếu người dùng đã chọn LLM, sử dụng LLM người dùng chọn; nếu không thì dùng giá trị mặc định từ biến môi trường
         if llm_info and llm_info.get("model_spec"):
             model_spec = llm_info["model_spec"]
             logger.info(f"Using user-selected LLM spec: {model_spec}")
@@ -198,7 +213,7 @@ class LightRagKB(KnowledgeBase):
         return llm_model_func
 
     def _get_embedding_func(self, embed_info: dict):
-        """获取 embedding 函数"""
+        """Lấy hàm embedding"""
         config_dict = get_embedding_config(embed_info)
 
         return EmbeddingFunc(
@@ -213,7 +228,7 @@ class LightRagKB(KnowledgeBase):
         )
 
     async def add_content(self, db_id: str, items: list[str], params: dict | None = None) -> list[dict]:
-        """添加内容（文件/URL）"""
+        """Thêm nội dung (file/URL)"""
         if db_id not in self.databases_meta:
             raise ValueError(f"Database {db_id} not found")
 
@@ -225,24 +240,24 @@ class LightRagKB(KnowledgeBase):
         processed_items_info = []
 
         for item in items:
-            # 准备文件元数据
+            # Chuẩn bị metadata file
             metadata = prepare_item_metadata(item, content_type, db_id, params=params)
             file_id = metadata["file_id"]
             item_path = metadata["path"]
 
-            # 添加文件记录
+            # Thêm bản ghi file
             file_record = metadata.copy()
             self.files_meta[file_id] = file_record
             self._save_metadata()
 
             self._add_to_processing_queue(file_id)
             try:
-                # 确保params中包含db_id（ZIP文件处理需要）
+                # Đảm bảo params chứa db_id (cần cho xử lý file ZIP)
                 if params is None:
                     params = {}
                 params["db_id"] = db_id
 
-                # 根据内容类型处理内容
+                # Xử lý nội dung theo loại
                 if content_type == "file":
                     markdown_content = await process_file_to_markdown(item, params=params)
                     markdown_content_lines = markdown_content[:100].replace("\n", " ")
@@ -250,19 +265,28 @@ class LightRagKB(KnowledgeBase):
                 else:  # URL
                     markdown_content = await process_url_to_markdown(item, params=params)
 
-                # 使用 LightRAG 插入内容
-                await rag.ainsert(input=markdown_content, ids=file_id, file_paths=item_path)
+                # Sử dụng LightRAG để chèn nội dung với timeout protection
+                # Timeout: 10 phút cho document processing (có thể cần LLM calls, embedding, graph operations)
+                insert_timeout = 600  # 10 phút
+                try:
+                    await asyncio.wait_for(
+                        rag.ainsert(input=markdown_content, ids=file_id, file_paths=item_path),
+                        timeout=insert_timeout
+                    )
+                    logger.info(f"Inserted {content_type} {item} into LightRAG. Done.")
+                except asyncio.TimeoutError:
+                    error_msg = f"LightRAG insert timeout sau {insert_timeout}s - có thể do document quá lớn hoặc network issue"
+                    logger.error(f"Lỗi timeout khi xử lý {content_type} {item}: {error_msg}")
+                    raise TimeoutError(error_msg)
 
-                logger.info(f"Inserted {content_type} {item} into LightRAG. Done.")
-
-                # 更新状态为完成
+                # Cập nhật trạng thái thành hoàn tất
                 self.files_meta[file_id]["status"] = "done"
                 self._save_metadata()
                 file_record["status"] = "done"
 
             except Exception as e:
                 error_msg = str(e)
-                logger.error(f"处理{content_type} {item} 失败: {error_msg}, {traceback.format_exc()}")
+                logger.error(f"Lỗi khi xử lý {content_type} {item}: {error_msg}, {traceback.format_exc()}")
                 self.files_meta[file_id]["status"] = "failed"
                 self.files_meta[file_id]["error"] = error_msg
                 self._save_metadata()
@@ -276,7 +300,7 @@ class LightRagKB(KnowledgeBase):
         return processed_items_info
 
     async def update_content(self, db_id: str, file_ids: list[str], params: dict | None = None) -> list[dict]:
-        """更新内容 - 根据file_ids重新解析文件并更新向量库"""
+        """Cập nhật nội dung - Phân tích lại file theo file_ids và cập nhật vector database"""
         if db_id not in self.databases_meta:
             raise ValueError(f"Database {db_id} not found")
 
@@ -284,14 +308,14 @@ class LightRagKB(KnowledgeBase):
         if not rag:
             raise ValueError(f"Failed to get LightRAG instance for {db_id}")
 
-        # 处理默认参数
+        # Xử lý tham số mặc định
         if params is None:
             params = {}
         content_type = params.get("content_type", "file")
         processed_items_info = []
 
         for file_id in file_ids:
-            # 从元数据中获取文件信息
+            # Lấy thông tin file từ metadata
             if file_id not in self.files_meta:
                 logger.warning(f"File {file_id} not found in metadata, skipping")
                 continue
@@ -303,16 +327,16 @@ class LightRagKB(KnowledgeBase):
                 logger.warning(f"File path not found for {file_id}, skipping")
                 continue
 
-            # 添加到处理队列
+            # Thêm vào hàng đợi xử lý
             self._add_to_processing_queue(file_id)
 
             try:
-                # 更新状态为处理中
+                # Cập nhật trạng thái thành đang xử lý
                 self.files_meta[file_id]["processing_params"] = params.copy()
                 self.files_meta[file_id]["status"] = "processing"
                 self._save_metadata()
 
-                # 重新解析文件为 markdown
+                # Phân tích lại file thành markdown
                 if content_type == "file":
                     markdown_content = await process_file_to_markdown(file_path, params=params)
                     markdown_content_lines = markdown_content[:100].replace("\n", " ")
@@ -320,22 +344,30 @@ class LightRagKB(KnowledgeBase):
                 else:
                     markdown_content = await process_url_to_markdown(file_path, params=params)
 
-                # 先删除现有的 LightRAG 数据（仅删除chunks，保留元数据）
+                # Xóa dữ liệu LightRAG hiện có trước (chỉ xóa chunks, giữ lại metadata)
                 await self.delete_file_chunks_only(db_id, file_id)
 
-                # 使用 LightRAG 重新插入内容
-                await rag.ainsert(input=markdown_content, ids=file_id, file_paths=file_path)
+                # Sử dụng LightRAG để chèn lại nội dung với timeout protection
+                insert_timeout = 600  # 10 phút
+                try:
+                    await asyncio.wait_for(
+                        rag.ainsert(input=markdown_content, ids=file_id, file_paths=file_path),
+                        timeout=insert_timeout
+                    )
+                    logger.info(f"Updated {content_type} {file_path} in LightRAG. Done.")
+                except asyncio.TimeoutError:
+                    error_msg = f"LightRAG insert timeout sau {insert_timeout}s - có thể do document quá lớn hoặc network issue"
+                    logger.error(f"Lỗi timeout khi cập nhật {content_type} {file_path}: {error_msg}")
+                    raise TimeoutError(error_msg)
 
-                logger.info(f"Updated {content_type} {file_path} in LightRAG. Done.")
-
-                # 更新元数据状态
+                # Cập nhật trạng thái metadata
                 self.files_meta[file_id]["status"] = "done"
                 self._save_metadata()
 
-                # 从处理队列中移除
+                # Xóa khỏi hàng đợi xử lý
                 self._remove_from_processing_queue(file_id)
 
-                # 返回更新后的文件信息
+                # Trả về thông tin file sau khi cập nhật
                 updated_file_meta = file_meta.copy()
                 updated_file_meta["status"] = "done"
                 updated_file_meta["file_id"] = file_id
@@ -343,15 +375,15 @@ class LightRagKB(KnowledgeBase):
 
             except Exception as e:
                 error_msg = str(e)
-                logger.error(f"更新{content_type} {file_path} 失败: {error_msg}, {traceback.format_exc()}")
+                logger.error(f"Lỗi khi cập nhật {content_type} {file_path}: {error_msg}, {traceback.format_exc()}")
                 self.files_meta[file_id]["status"] = "failed"
                 self.files_meta[file_id]["error"] = error_msg
                 self._save_metadata()
 
-                # 从处理队列中移除
+                # Xóa khỏi hàng đợi xử lý
                 self._remove_from_processing_queue(file_id)
 
-                # 返回失败的文件信息
+                # Trả về thông tin file thất bại
                 failed_file_meta = file_meta.copy()
                 failed_file_meta["status"] = "failed"
                 failed_file_meta["file_id"] = file_id
@@ -361,23 +393,34 @@ class LightRagKB(KnowledgeBase):
         return processed_items_info
 
     async def aquery(self, query_text: str, db_id: str, **kwargs) -> str:
-        """异步查询知识库"""
+        """Truy vấn knowledge base bất đồng bộ"""
         rag = await self._get_lightrag_instance(db_id)
         if not rag:
             raise ValueError(f"Database {db_id} not found")
 
         try:
-            # 设置查询参数
+            # Thiết lập tham số truy vấn
+            # Giảm top_k từ 10 xuống 5 để giảm context size
             params_dict = {
                 "mode": "mix",
                 "only_need_context": True,
-                "top_k": 10,
+                "top_k": kwargs.get("top_k", 5),  # Giảm từ 10 xuống 5 mặc định
             } | kwargs
             param = QueryParam(**params_dict)
 
-            # 执行查询
+            # Thực thi truy vấn
             response = await rag.aquery(query_text, param)
-            logger.debug(f"Query response: {response}")
+            logger.debug(f"Query response length: {len(response) if response else 0} chars")
+
+            # Giới hạn độ dài response để tránh vượt quá context window
+            # Ước tính: 1 token ≈ 4 characters, giới hạn ~20000 tokens ≈ 80000 chars
+            # Nhưng để an toàn, giới hạn ở 50000 chars (~12500 tokens)
+            max_response_length = kwargs.get("max_response_length", 50000)
+            if response and len(response) > max_response_length:
+                truncated_response = response[:max_response_length]
+                truncated_response += f"\n\n[Lưu ý: Kết quả đã được cắt ngắn do vượt quá giới hạn độ dài. Chỉ hiển thị {max_response_length} ký tự đầu tiên trong tổng số {len(response)} ký tự.]"
+                logger.warning(f"LightRAG response truncated from {len(response)} to {max_response_length} chars")
+                return truncated_response
 
             return response
 
@@ -386,53 +429,53 @@ class LightRagKB(KnowledgeBase):
             return ""
 
     async def delete_file_chunks_only(self, db_id: str, file_id: str) -> None:
-        """仅删除文件的chunks数据，保留元数据（用于更新操作）"""
+        """Chỉ xóa dữ liệu chunks của file, giữ lại metadata (dùng cho thao tác cập nhật)"""
         rag = await self._get_lightrag_instance(db_id)
         if rag:
             try:
-                # 使用 LightRAG 删除文档
+                # Sử dụng LightRAG để xóa tài liệu
                 await rag.adelete_by_doc_id(file_id)
                 logger.info(f"Deleted chunks for file {file_id} from LightRAG")
             except Exception as e:
                 logger.error(f"Error deleting file {file_id} from LightRAG: {e}")
-        # 注意：这里不删除 files_meta[file_id]，保留元数据用于后续操作
+        # Lưu ý: Ở đây không xóa files_meta[file_id], giữ lại metadata cho các thao tác tiếp theo
 
     async def delete_file(self, db_id: str, file_id: str) -> None:
-        """删除文件（包括元数据）"""
-        # 先删除 LightRAG 中的 chunks 数据
+        """Xóa file (bao gồm metadata)"""
+        # Xóa dữ liệu chunks trong LightRAG trước
         await self.delete_file_chunks_only(db_id, file_id)
 
-        # 删除文件记录
+        # Xóa bản ghi file
         if file_id in self.files_meta:
             del self.files_meta[file_id]
             self._save_metadata()
 
     async def get_file_basic_info(self, db_id: str, file_id: str) -> dict:
-        """获取文件基本信息（仅元数据）"""
+        """Lấy thông tin cơ bản file (chỉ metadata)"""
         if file_id not in self.files_meta:
             raise Exception(f"File not found: {file_id}")
 
         return {"meta": self.files_meta[file_id]}
 
     async def get_file_content(self, db_id: str, file_id: str) -> dict:
-        """获取文件内容信息（chunks和lines）"""
+        """Lấy thông tin nội dung file (chunks và lines)"""
         if file_id not in self.files_meta:
             raise Exception(f"File not found: {file_id}")
 
-        # 使用 LightRAG 获取 chunks
+        # Sử dụng LightRAG để lấy chunks
         content_info = {"lines": []}
         rag = await self._get_lightrag_instance(db_id)
         if rag:
             try:
-                # 获取文档的所有 chunks
-                # LightRAG v1.4+ 使用 JsonKVStorage，通过 _data 属性访问所有数据
+                # Lấy tất cả chunks của tài liệu
+                # LightRAG v1.4+ sử dụng JsonKVStorage, truy cập tất cả dữ liệu qua thuộc tính _data
                 if hasattr(rag.text_chunks, "_data"):
                     all_chunks = dict(rag.text_chunks._data)
                 else:
                     logger.warning("text_chunks does not have _data attribute, cannot get file content")
                     return content_info
 
-                # 筛选属于该文档的 chunks
+                # Lọc các chunks thuộc về tài liệu này
                 doc_chunks = []
                 for chunk_id, chunk_data in all_chunks.items():
                     if isinstance(chunk_data, dict) and chunk_data.get("full_doc_id") == file_id:
@@ -440,7 +483,7 @@ class LightRagKB(KnowledgeBase):
                         chunk_data["content_vector"] = []
                         doc_chunks.append(chunk_data)
 
-                # 按 chunk_order_index 排序
+                # Sắp xếp theo chunk_order_index
                 doc_chunks.sort(key=lambda x: x.get("chunk_order_index", 0))
                 content_info["lines"] = doc_chunks
                 return content_info
@@ -453,11 +496,11 @@ class LightRagKB(KnowledgeBase):
         return content_info
 
     async def get_file_info(self, db_id: str, file_id: str) -> dict:
-        """获取文件完整信息（基本信息+内容信息）- 保持向后兼容"""
+        """Lấy thông tin đầy đủ file (thông tin cơ bản + thông tin nội dung) - Giữ tương thích ngược"""
         if file_id not in self.files_meta:
             raise Exception(f"File not found: {file_id}")
 
-        # 合并基本信息和内容信息
+        # Hợp nhất thông tin cơ bản và thông tin nội dung
         basic_info = await self.get_file_basic_info(db_id, file_id)
         content_info = await self.get_file_content(db_id, file_id)
 
@@ -465,15 +508,15 @@ class LightRagKB(KnowledgeBase):
 
     async def export_data(self, db_id: str, format: str = "csv", **kwargs) -> str:
         """
-        使用 LightRAG 原生功能导出知识库数据。
-        [注意] 此功能当前已禁用。
+        Sử dụng chức năng export gốc của LightRAG để export dữ liệu knowledge base.
+        [Lưu ý] Chức năng này hiện đã bị vô hiệu hóa.
         """
-        # TODO: 修复 LightRAG 库与 Milvus 后端不兼容的问题
-        # 当前调用 aexport_data 会导致 "'MilvusVectorDBStorage' object has no attribute 'client_storage'" 错误。
-        # 在 lightrag 库修复此问题前，暂时禁用此功能。
-        raise NotImplementedError("由于 LightRAG 库与 Milvus 后端不兼容，原生导出功能暂不可用。等待上游库修复。")
+        # TODO: Sửa lỗi không tương thích giữa thư viện LightRAG và Milvus backend
+        # Hiện tại gọi aexport_data sẽ gây lỗi "'MilvusVectorDBStorage' object has no attribute 'client_storage'".
+        # Tạm thời vô hiệu hóa chức năng này cho đến khi thư viện lightrag sửa lỗi.
+        raise NotImplementedError("Do không tương thích giữa thư viện LightRAG và Milvus backend, chức năng export gốc hiện không khả dụng. Đang chờ thư viện upstream sửa lỗi.")
 
-        # --- 以下为待修复后启用的代码 ---
+        # --- Code dưới đây sẽ được bật lại sau khi sửa lỗi ---
         # logger.info(f"Exporting data for db_id {db_id} in format {format} with options {kwargs}")
 
         # rag = await self._get_lightrag_instance(db_id)
@@ -489,8 +532,8 @@ class LightRagKB(KnowledgeBase):
 
         # include_vectors = kwargs.get('include_vectors', False)
 
-        # # 直接调用 lightrag 的异步导出功能
-        # # 之前的测试表明 aexport_data 确实存在，并且 to_thread 会导致 loop 问题
+        # # Gọi trực tiếp chức năng export bất đồng bộ của lightrag
+        # # Các test trước đó cho thấy aexport_data thực sự tồn tại, và to_thread sẽ gây vấn đề loop
         # await rag.aexport_data(
         #     output_path=output_filepath,
         #     file_format=format,

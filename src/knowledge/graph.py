@@ -27,9 +27,9 @@ class GraphDatabase:
         self.work_dir = os.path.join(config.save_dir, "knowledge_graph", self.kgdb_name)
         os.makedirs(self.work_dir, exist_ok=True)
 
-        # 尝试加载已保存的图数据库信息
+        # Thử load thông tin graph database đã lưu
         if not self.load_graph_info():
-            logger.debug("创建新的图数据库配置")
+            logger.debug("Tạo cấu hình graph database mới")
 
         self.start()
 
@@ -42,61 +42,61 @@ class GraphDatabase:
             self.driver = GD.driver(f"{uri}/{self.kgdb_name}", auth=(username, password))
             self.status = "open"
             logger.info(f"Connected to Neo4j: {self.get_graph_info(self.kgdb_name)}")
-            # 连接成功后保存图数据库信息
+            # Sau khi kết nối thành công, lưu thông tin graph database
             self.save_graph_info(self.kgdb_name)
         except Exception as e:
             logger.error(f"Failed to connect to Neo4j: {e}, {uri}, {self.kgdb_name}, {username}, {password}")
 
     def close(self):
-        """关闭数据库连接"""
+        """Đóng kết nối database"""
         assert self.driver is not None, "Database is not connected"
         self.driver.close()
 
     def is_running(self):
-        """检查图数据库是否正在运行"""
+        """Kiểm tra xem graph database có đang chạy không"""
         return self.status == "open" or self.status == "processing"
 
     def get_sample_nodes(self, kgdb_name="neo4j", num=50):
-        """获取指定数据库的 num 个节点信息，优先返回连通的节点子图"""
+        """Lấy thông tin num nodes của database được chỉ định, ưu tiên trả về connected node subgraph"""
         assert self.driver is not None, "Database is not connected"
         self.use_database(kgdb_name)
 
         def query(tx, num):
-            """Note: 使用连通性查询获取集中的节点子图"""
-            # 首先尝试获取一个连通的子图
+            """Note: Sử dụng connectivity query để lấy tập trung node subgraph"""
+            # Trước tiên thử lấy một connected subgraph
             query_str = """
-                // 获取高度数节点作为种子节点
+                // Lấy các node có degree cao làm seed nodes
                 MATCH (seed:Entity)
                 WITH seed, COUNT{(seed)-[]->()} + COUNT{(seed)<-[]-()} as degree
                 WHERE degree > 0
                 ORDER BY degree DESC
                 LIMIT 5
 
-                // 为每个种子节点收集更多邻居节点
+                // Thu thập thêm neighbor nodes cho mỗi seed node
                 UNWIND seed as s
                 MATCH (s)-[*1..1]-(neighbor:Entity)
                 WITH s, neighbor, COUNT{(s)-[]->()} + COUNT{(s)<-[]-()} as s_degree
                 WITH s, s_degree, collect(DISTINCT neighbor) as neighbors
-                // 调整限制比例，允许更多的邻居节点
+                // Điều chỉnh tỷ lệ giới hạn, cho phép nhiều neighbor nodes hơn
                 WITH s, s_degree, neighbors[0..toInteger($num * 0.15)] as limited_neighbors
 
-                // 从邻居节点扩展到二跳节点，形成开枝散叶结构
+                // Mở rộng từ neighbor nodes sang second-hop nodes, tạo cấu trúc phân nhánh
                 UNWIND limited_neighbors as neighbor
                 OPTIONAL MATCH (neighbor)-[*1..1]-(second_hop:Entity)
                 WHERE second_hop <> s
-                // 增加二跳节点的数量
+                // Tăng số lượng second-hop nodes
                 WITH s, limited_neighbors, neighbor, collect(DISTINCT second_hop)[0..5] as second_hops
 
-                // 收集所有连通节点
+                // Thu thập tất cả connected nodes
                 WITH collect(DISTINCT s) as seeds,
                     collect(DISTINCT neighbor) as first_hop_nodes,
                     reduce(acc = [], x IN collect(second_hops) | acc + x) as second_hop_nodes
                 WITH seeds + first_hop_nodes + second_hop_nodes as connected_nodes
 
-                // 确保不会超过请求的节点数量
+                // Đảm bảo không vượt quá số lượng nodes được yêu cầu
                 WITH connected_nodes[0..$num] as final_nodes
 
-                // 获取这些节点之间的关系，避免双向边
+                // Lấy các relationships giữa các nodes này, tránh bidirectional edges
                 UNWIND final_nodes as n
                 OPTIONAL MATCH (n)-[rel]-(m)
                 WHERE m IN final_nodes AND elementId(n) < elementId(m)
@@ -118,27 +118,27 @@ class GraphDatabase:
                 for item in results:
                     h_node = item["h"]
 
-                    # 始终添加头节点
+                    # Luôn thêm head node
                     if h_node["id"] not in node_ids:
                         formatted_results["nodes"].append(h_node)
                         node_ids.add(h_node["id"])
 
-                    # 只有当边和尾节点都存在时才处理
+                    # Chỉ xử lý khi cả edge và tail node đều tồn tại
                     if item["r"] is not None and item["t"] is not None:
                         t_node = item["t"]
 
-                        # 避免重复添加尾节点
+                        # Tránh thêm tail node trùng lặp
                         if t_node["id"] not in node_ids:
                             formatted_results["nodes"].append(t_node)
                             node_ids.add(t_node["id"])
 
                         formatted_results["edges"].append(item["r"])
 
-                # 如果连通查询返回的节点数不足，补充更多节点
+                # Nếu connected query trả về không đủ nodes, bổ sung thêm nodes
                 if len(formatted_results["nodes"]) < num:
                     remaining_count = num - len(formatted_results["nodes"])
 
-                    # 获取额外的节点来补充
+                    # Lấy thêm nodes để bổ sung
                     supplement_query = """
                     MATCH (n:Entity)
                     WHERE NOT elementId(n) IN $existing_ids
@@ -156,7 +156,7 @@ class GraphDatabase:
                 return formatted_results
 
             except Exception as e:
-                # 如果连通查询失败，使用原始查询作为备选
+                # Nếu connected query thất bại, sử dụng simple query làm fallback
                 logger.warning(f"Connected subgraph query failed, falling back to simple query: {e}")
                 fallback_query = """
                 MATCH (n:Entity)-[r]-(m:Entity)
@@ -175,7 +175,7 @@ class GraphDatabase:
                     h_node = item["h"]
                     t_node = item["t"]
 
-                    # 避免重复添加节点
+                    # Tránh thêm nodes trùng lặp
                     if h_node["id"] not in node_ids:
                         formatted_results["nodes"].append(h_node)
                         node_ids.add(h_node["id"])
@@ -192,35 +192,35 @@ class GraphDatabase:
             return results
 
     def create_graph_database(self, kgdb_name):
-        """创建新的数据库，如果已存在则返回已有数据库的名称"""
+        """Tạo database mới, nếu đã tồn tại thì trả về tên database hiện có"""
         assert self.driver is not None, "Database is not connected"
         with self.driver.session() as session:
             existing_databases = session.run("SHOW DATABASES")
             existing_db_names = [db["name"] for db in existing_databases]
 
             if existing_db_names:
-                print(f"已存在数据库: {existing_db_names[0]}")
-                return existing_db_names[0]  # 返回所有已有数据库名称
+                print(f"Database đã tồn tại: {existing_db_names[0]}")
+                return existing_db_names[0]  # Trả về tên database hiện có
 
             session.run(f"CREATE DATABASE {kgdb_name}")  # type: ignore
-            print(f"数据库 '{kgdb_name}' 创建成功.")
-            return kgdb_name  # 返回创建的数据库名称
+            print(f"Database '{kgdb_name}' đã được tạo thành công.")
+            return kgdb_name  # Trả về tên database đã tạo
 
     def use_database(self, kgdb_name="neo4j"):
-        """切换到指定数据库"""
+        """Chuyển sang database được chỉ định"""
         assert kgdb_name == self.kgdb_name, (
-            f"传入的数据库名称 '{kgdb_name}' 与当前实例的数据库名称 '{self.kgdb_name}' 不一致"
+            f"Tên database được truyền vào '{kgdb_name}' không khớp với tên database của instance hiện tại '{self.kgdb_name}'"
         )
         if self.status == "closed":
             self.start()
 
     async def txt_add_vector_entity(self, triples, kgdb_name="neo4j"):
-        """添加实体三元组"""
+        """Thêm entity triples"""
         assert self.driver is not None, "Database is not connected"
         self.use_database(kgdb_name)
 
         def _index_exists(tx, index_name):
-            """检查索引是否存在"""
+            """Kiểm tra xem index có tồn tại không"""
             result = tx.run("SHOW INDEXES")
             for record in result:
                 if record["name"] == index_name:
@@ -228,7 +228,7 @@ class GraphDatabase:
             return False
 
         def _create_graph(tx, data):
-            """添加一个三元组"""
+            """Thêm một triple"""
             for entry in data:
                 tx.run(
                     """
@@ -242,8 +242,8 @@ class GraphDatabase:
                 )
 
         def _create_vector_index(tx, dim):
-            """创建向量索引"""
-            # NOTE 这里是否是会重复构建索引？
+            """Tạo vector index"""
+            # NOTE Ở đây có thể bị duplicate index không?
             index_name = "entityEmbeddings"
             if not _index_exists(tx, index_name):
                 tx.run(f"""
@@ -256,14 +256,14 @@ class GraphDatabase:
                 """)
 
         def _get_nodes_without_embedding(tx, entity_names):
-            """获取没有embedding的节点列表"""
-            # 构建参数字典，将列表转换为"param0"、"param1"等键值对形式
+            """Lấy danh sách nodes không có embedding"""
+            # Xây dựng params dict, chuyển đổi list thành dạng "param0", "param1" key-value pairs
             params = {f"param{i}": name for i, name in enumerate(entity_names)}
 
-            # 构建查询参数列表
+            # Xây dựng query params list
             param_placeholders = ", ".join([f"${key}" for key in params.keys()])
 
-            # 执行查询
+            # Thực thi query
             result = tx.run(
                 f"""
             MATCH (n:Entity)
@@ -276,7 +276,7 @@ class GraphDatabase:
             return [record["name"] for record in result]
 
         def _batch_set_embeddings(tx, entity_embedding_pairs):
-            """批量设置实体的嵌入向量"""
+            """Batch set embedding vectors cho entities"""
             for entity_name, embedding in entity_embedding_pairs:
                 tx.run(
                     """
@@ -287,7 +287,7 @@ class GraphDatabase:
                     embedding=embedding,
                 )
 
-        # 判断模型名称是否匹配
+        # Kiểm tra xem model name có khớp không
         self.embed_model_name = self.embed_model_name or config.embed_model
         cur_embed_info = config.embed_model_names.get(self.embed_model_name)
         logger.warning(f"embed_model_name={self.embed_model_name}, {cur_embed_info=}")
@@ -301,7 +301,7 @@ class GraphDatabase:
             logger.info(f"Creating vector index for {kgdb_name} with {config.embed_model}")
             session.execute_write(_create_vector_index, getattr(cur_embed_info, "dimension", 1024))
 
-            # 收集所有需要处理的实体名称，去重
+            # Thu thập tất cả entity names cần xử lý, loại bỏ trùng lặp
             all_entities = []
             for entry in triples:
                 if entry["h"] not in all_entities:
@@ -309,16 +309,16 @@ class GraphDatabase:
                 if entry["t"] not in all_entities:
                     all_entities.append(entry["t"])
 
-            # 筛选出没有embedding的节点
+            # Lọc ra các nodes không có embedding
             nodes_without_embedding = session.execute_read(_get_nodes_without_embedding, all_entities)
             if not nodes_without_embedding:
-                logger.info("所有实体已有embedding，无需重新计算")
+                logger.info("Tất cả entities đã có embedding, không cần tính lại")
                 return
 
-            logger.info(f"需要为{len(nodes_without_embedding)}/{len(all_entities)}个实体计算embedding")
+            logger.info(f"Cần tính embedding cho {len(nodes_without_embedding)}/{len(all_entities)} entities")
 
-            # 批量处理实体
-            max_batch_size = 1024  # 限制此部分的主要是内存大小 1024 * 1024 * 4 / 1024 / 1024 = 4GB
+            # Batch xử lý entities
+            max_batch_size = 1024  # Giới hạn chính của phần này là memory size 1024 * 1024 * 4 / 1024 / 1024 = 4GB
             total_entities = len(nodes_without_embedding)
 
             for i in range(0, total_entities, max_batch_size):
@@ -328,23 +328,23 @@ class GraphDatabase:
                     f"{(total_entities - 1) // max_batch_size + 1} ({len(batch_entities)} entities)"
                 )
 
-                # 批量获取嵌入向量
+                # Batch lấy embedding vectors
                 batch_embeddings = await self.aget_embedding(batch_entities)
 
-                # 将实体名称和嵌入向量配对
+                # Ghép entity names với embedding vectors
                 entity_embedding_pairs = list(zip(batch_entities, batch_embeddings))
 
-                # 批量写入数据库
+                # Batch ghi vào database
                 session.execute_write(_batch_set_embeddings, entity_embedding_pairs)
 
-            # 数据添加完成后保存图信息
+            # Sau khi thêm data xong, lưu graph info
             self.save_graph_info()
 
     async def jsonl_file_add_entity(self, file_path, kgdb_name="neo4j"):
         assert self.driver is not None, "Database is not connected"
         self.status = "processing"
         kgdb_name = kgdb_name or "neo4j"
-        self.use_database(kgdb_name)  # 切换到指定数据库
+        self.use_database(kgdb_name)  # Chuyển sang database được chỉ định
         logger.info(f"Start adding entity to {kgdb_name} with {file_path}")
 
         def read_triples(file_path):
@@ -358,12 +358,12 @@ class GraphDatabase:
         await self.txt_add_vector_entity(triples, kgdb_name)
 
         self.status = "open"
-        # 更新并保存图数据库信息
+        # Cập nhật và lưu graph database info
         self.save_graph_info()
         return kgdb_name
 
     def delete_entity(self, entity_name=None, kgdb_name="neo4j"):
-        """删除数据库中的指定实体三元组, 参数entity_name为空则删除全部实体"""
+        """Xóa entity triples được chỉ định trong database, nếu entity_name rỗng thì xóa tất cả entities"""
         assert self.driver is not None, "Database is not connected"
         self.use_database(kgdb_name)
         with self.driver.session() as session:
@@ -389,48 +389,48 @@ class GraphDatabase:
     def query_node(
         self, keyword, threshold=0.9, kgdb_name="neo4j", hops=2, max_entities=8, return_format="graph", **kwargs
     ):
-        """知识图谱查询节点的入口:"""
+        """Entry point cho knowledge graph node query"""
         assert self.driver is not None, "Database is not connected"
-        assert self.is_running(), "图数据库未启动"
+        assert self.is_running(), "Graph database chưa được khởi động"
 
         self.use_database(kgdb_name)
 
-        # 简单空格分词，OR 聚合
+        # Tokenize đơn giản bằng khoảng trắng, OR aggregation
         tokens = [t for t in str(keyword).split(" ") if t]
         if not tokens:
             tokens = [str(keyword)]
 
-        # name -> score 聚合；向量分数累加，模糊命中给予轻权重
+        # name -> score aggregation; cộng dồn vector scores, fuzzy match cho weight nhẹ
         entity_to_score = {}
         for token in tokens:
-            # 使用向量索引进行查询
+            # Sử dụng vector index để query
             results_sim = self._query_with_vector_sim(token, kgdb_name, threshold)
             for r in results_sim:
-                name = r[0]  # 与下方保持统一的 [0] 取 name 的方式
+                name = r[0]  # Giữ nhất quán với cách lấy name [0] ở dưới
                 score = 0.0
                 try:
-                    score = float(r["score"])  # neo4j.Record 支持键访问
+                    score = float(r["score"])  # neo4j.Record hỗ trợ key access
                 except Exception:
-                    # 兜底：若无法取到score，给个基础分
+                    # Fallback: nếu không lấy được score, cho điểm cơ bản
                     score = 0.5
                 entity_to_score[name] = max(entity_to_score.get(name, 0.0), score)
 
-            # 模糊查询（不区分大小写），命中加一个较小分
+            # Fuzzy query (không phân biệt hoa thường), match được thì cộng điểm nhỏ
             results_fuzzy = self._query_with_fuzzy_match(token, kgdb_name)
             for fr in results_fuzzy:
-                # _query_with_fuzzy_match 返回 values()，形如 [name]
+                # _query_with_fuzzy_match trả về values(), dạng [name]
                 name = fr[0]
-                # 给予轻权重，避免覆盖向量高分
+                # Cho weight nhẹ, tránh ghi đè vector high score
                 entity_to_score[name] = max(entity_to_score.get(name, 0.0), 0.3)
 
-        # 排序并截断
+        # Sắp xếp và cắt
         qualified_entities = [name for name, _ in sorted(entity_to_score.items(), key=lambda x: x[1], reverse=True)][
             :max_entities
         ]
 
         logger.debug(f"Graph Query Entities: {keyword}, {qualified_entities=}")
 
-        # 对每个合格的实体进行查询
+        # Query cho mỗi entity hợp lệ
         all_query_results = {"nodes": [], "edges": [], "triples": []}
         for entity in qualified_entities:
             query_result = self._query_specific_entity(entity_name=entity, kgdb_name=kgdb_name, hops=hops)
@@ -442,7 +442,7 @@ class GraphDatabase:
             else:
                 raise ValueError(f"Invalid return_format: {return_format}")
 
-        # 基础去重
+        # Deduplication cơ bản
         if return_format == "graph":
             seen_node_ids = set()
             dedup_nodes = []
@@ -474,7 +474,7 @@ class GraphDatabase:
         return all_query_results
 
     def _query_with_fuzzy_match(self, keyword, kgdb_name="neo4j"):
-        """模糊查询"""
+        """Fuzzy query"""
         assert self.driver is not None, "Database is not connected"
         self.use_database(kgdb_name)
 
@@ -495,12 +495,12 @@ class GraphDatabase:
             return session.execute_read(query_fuzzy_match, keyword)
 
     def _query_with_vector_sim(self, keyword, kgdb_name="neo4j", threshold=0.9):
-        """向量查询"""
+        """Vector query"""
         assert self.driver is not None, "Database is not connected"
         self.use_database(kgdb_name)
 
         def _index_exists(tx, index_name):
-            """检查索引是否存在"""
+            """Kiểm tra xem index có tồn tại không"""
             result = tx.run("SHOW INDEXES")
             for record in result:
                 if record["name"] == index_name:
@@ -508,10 +508,10 @@ class GraphDatabase:
             return False
 
         def query_by_vector(tx, text, threshold):
-            # 首先检查索引是否存在
+            # Trước tiên kiểm tra xem index có tồn tại không
             if not _index_exists(tx, "entityEmbeddings"):
                 raise Exception(
-                    "向量索引不存在，请先创建索引，或当前图谱中未上传任何三元组（知识库中自动构建的，不会在此处展示和检索）。"
+                    "Vector index không tồn tại, vui lòng tạo index trước, hoặc graph hiện tại chưa upload bất kỳ triples nào (các triples được tự động xây dựng trong knowledge base sẽ không được hiển thị và truy vấn ở đây)."
                 )
 
             embedding = self.get_embedding(text)
@@ -530,10 +530,10 @@ class GraphDatabase:
             return results
 
     def _query_specific_entity(self, entity_name, kgdb_name="neo4j", hops=2, limit=100):
-        """查询指定实体三元组信息（无向关系）"""
+        """Query thông tin triples của entity được chỉ định (undirected relationships)"""
         assert self.driver is not None, "Database is not connected"
         if not entity_name:
-            logger.warning("实体名称为空")
+            logger.warning("Entity name rỗng")
             return []
 
         self.use_database(kgdb_name)
@@ -542,22 +542,22 @@ class GraphDatabase:
             try:
                 query_str = """
                 WITH [
-                    // 1跳出边
+                    // 1-hop outgoing edges
                     [(n {name: $entity_name})-[r1]->(m1) |
                      {h: {id: elementId(n), name: n.name},
                       r: {type: r1.type, source_id: elementId(n), target_id: elementId(m1)},
                       t: {id: elementId(m1), name: m1.name}}],
-                    // 2跳出边
+                    // 2-hop outgoing edges
                     [(n {name: $entity_name})-[r1]->(m1)-[r2]->(m2) |
                      {h: {id: elementId(m1), name: m1.name},
                       r: {type: r2.type, source_id: elementId(m1), target_id: elementId(m2)},
                       t: {id: elementId(m2), name: m2.name}}],
-                    // 1跳入边
+                    // 1-hop incoming edges
                     [(m1)-[r1]->(n {name: $entity_name}) |
                      {h: {id: elementId(m1), name: m1.name},
                       r: {type: r1.type, source_id: elementId(m1), target_id: elementId(n)},
                       t: {id: elementId(n), name: n.name}}],
-                    // 2跳入边
+                    // 2-hop incoming edges
                     [(m2)-[r2]->(m1)-[r1]->(n {name: $entity_name}) |
                      {h: {id: elementId(m2), name: m2.name},
                       r: {type: r2.type, source_id: elementId(m2), target_id: elementId(m1)},
@@ -571,7 +571,7 @@ class GraphDatabase:
                 results = tx.run(query_str, entity_name=entity_name, limit=limit)
 
                 if not results:
-                    logger.info(f"未找到实体 {entity_name} 的相关信息")
+                    logger.info(f"Không tìm thấy thông tin liên quan của entity {entity_name}")
                     return {}
 
                 formatted_results = {"nodes": [], "edges": [], "triples": []}
@@ -585,7 +585,7 @@ class GraphDatabase:
                 return formatted_results
 
             except Exception as e:
-                logger.error(f"查询实体 {entity_name} 失败: {str(e)}")
+                logger.error(f"Query entity {entity_name} thất bại: {str(e)}")
                 return []
 
         try:

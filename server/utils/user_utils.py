@@ -1,6 +1,6 @@
 """
-用户ID生成工具
-提供用户名验证和user_id自动生成功能
+Công cụ tạo user ID
+Cung cấp chức năng xác thực username và tự động tạo user_id
 """
 
 import re
@@ -10,69 +10,69 @@ from pypinyin import lazy_pinyin, Style
 
 def to_pinyin(text: str) -> str:
     """
-    将中文转换为拼音
-    使用pypinyin库进行转换
+    Chuyển đổi tiếng Trung sang pinyin
+    Sử dụng thư viện pypinyin để chuyển đổi
     """
-    # 使用pypinyin进行转换
+    # Sử dụng pypinyin để chuyển đổi
     pinyin_list = lazy_pinyin(text, style=Style.NORMAL)
     return "".join(pinyin_list)
 
 
 def validate_username(username: str) -> tuple[bool, str]:
     """
-    验证用户名格式
+    Xác thực định dạng username
 
     Args:
-        username: 用户名
+        username: Username
 
     Returns:
-        Tuple[bool, str]: (是否有效, 错误信息)
+        Tuple[bool, str]: (Có hợp lệ không, Thông báo lỗi)
     """
     if not username:
-        return False, "用户名不能为空"
+        return False, "Username không được để trống"
 
     if len(username) < 2:
-        return False, "用户名长度不能少于2个字符"
+        return False, "Độ dài username không được ít hơn 2 ký tự"
 
     if len(username) > 20:
-        return False, "用户名长度不能超过20个字符"
+        return False, "Độ dài username không được vượt quá 20 ký tự"
 
-    # 检查是否包含不允许的字符
-    # 允许中文、英文、数字、下划线
+    # Kiểm tra xem có chứa ký tự không được phép không
+    # Cho phép tiếng Trung, tiếng Anh, số, dấu gạch dưới
     if not re.match(r"^[\u4e00-\u9fa5a-zA-Z0-9_]+$", username):
-        return False, "用户名只能包含中文、英文、数字和下划线"
+        return False, "Username chỉ được chứa tiếng Trung, tiếng Anh, số và dấu gạch dưới"
 
     return True, ""
 
 
 def generate_user_id(username: str) -> str:
     """
-    根据用户名生成user_id
+    Tạo user_id dựa trên username
 
     Args:
-        username: 用户名
+        username: Username
 
     Returns:
-        str: 生成的user_id
+        str: user_id được tạo
     """
-    # 1. 基本清理
+    # 1. Làm sạch cơ bản
     username = username.strip()
 
-    # 2. 转换为拼音（如果包含中文）
+    # 2. Chuyển đổi sang pinyin (nếu chứa tiếng Trung)
     user_id = to_pinyin(username)
 
-    # 3. 处理特殊字符，只保留字母、数字和下划线
+    # 3. Xử lý ký tự đặc biệt, chỉ giữ lại chữ cái, số và dấu gạch dưới
     user_id = re.sub(r"[^a-zA-Z0-9_]", "", user_id)
 
-    # 4. 确保不以数字开头
+    # 4. Đảm bảo không bắt đầu bằng số
     if user_id and user_id[0].isdigit():
         user_id = "u" + user_id
 
-    # 5. 如果为空或太短，使用默认前缀
+    # 5. Nếu rỗng hoặc quá ngắn, sử dụng prefix mặc định
     if len(user_id) < 2:
         user_id = "user" + str(hash(username) % 10000).zfill(4)
 
-    # 6. 长度限制
+    # 6. Giới hạn độ dài
     if len(user_id) > 20:
         user_id = user_id[:20]
 
@@ -81,22 +81,22 @@ def generate_user_id(username: str) -> str:
 
 def generate_unique_user_id(username: str, existing_user_ids: list[str]) -> str:
     """
-    生成唯一的user_id，如果重复则添加数字后缀
+    Tạo user_id duy nhất, nếu trùng thì thêm hậu tố số
 
     Args:
-        username: 用户名
-        existing_user_ids: 已存在的user_id列表
+        username: Username
+        existing_user_ids: Danh sách user_id đã tồn tại
 
     Returns:
-        str: 唯一的user_id
+        str: user_id duy nhất
     """
     base_user_id = generate_user_id(username)
 
-    # 如果不重复，直接返回
+    # Nếu không trùng, trả về trực tiếp
     if base_user_id not in existing_user_ids:
         return base_user_id
 
-    # 如果重复，添加数字后缀
+    # Nếu trùng, thêm hậu tố số
     counter = 1
     while True:
         candidate = f"{base_user_id}{counter}"
@@ -104,9 +104,9 @@ def generate_unique_user_id(username: str, existing_user_ids: list[str]) -> str:
             return candidate
         counter += 1
 
-        # 防止无限循环
+        # Ngăn chặn vòng lặp vô hạn
         if counter > 9999:
-            # 使用时间戳作为后缀
+            # Sử dụng timestamp làm hậu tố
             import time
 
             candidate = f"{base_user_id}{int(time.time()) % 10000}"
@@ -115,21 +115,21 @@ def generate_unique_user_id(username: str, existing_user_ids: list[str]) -> str:
 
 def is_valid_phone_number(phone: str) -> bool:
     """
-    验证手机号格式（支持中国大陆手机号）
+    Xác thực định dạng số điện thoại (hỗ trợ số điện thoại Trung Quốc đại lục)
 
     Args:
-        phone: 手机号字符串
+        phone: Chuỗi số điện thoại
 
     Returns:
-        bool: 是否为有效手机号
+        bool: Có phải số điện thoại hợp lệ không
     """
     if not phone:
         return False
 
-    # 移除空格和特殊字符
+    # Xóa khoảng trắng và ký tự đặc biệt
     phone = re.sub(r"[\s\-\(\)]", "", phone)
 
-    # 中国大陆手机号格式：1开头，第二位是3-9，总共11位
+    # Định dạng số điện thoại Trung Quốc đại lục: Bắt đầu bằng 1, chữ số thứ hai là 3-9, tổng cộng 11 chữ số
     pattern = r"^1[3-9]\d{9}$"
 
     return bool(re.match(pattern, phone))
@@ -137,21 +137,21 @@ def is_valid_phone_number(phone: str) -> bool:
 
 def normalize_phone_number(phone: str) -> str:
     """
-    标准化手机号格式
+    Chuẩn hóa định dạng số điện thoại
 
     Args:
-        phone: 原始手机号
+        phone: Số điện thoại gốc
 
     Returns:
-        str: 标准化后的手机号
+        str: Số điện thoại đã được chuẩn hóa
     """
     if not phone:
         return ""
 
-    # 移除所有非数字字符
+    # Xóa tất cả ký tự không phải số
     phone = re.sub(r"\D", "", phone)
 
-    # 如果是中国大陆手机号，确保格式正确
+    # Nếu là số điện thoại Trung Quốc đại lục, đảm bảo định dạng đúng
     if len(phone) == 11 and phone.startswith("1"):
         return phone
 

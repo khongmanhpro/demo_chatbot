@@ -3,14 +3,14 @@
     <a-empty>
       <template #description>
         <span>
-          前往 <router-link to="/setting" style="color: var(--main-color); font-weight: bold;">设置</router-link> 页面启用知识图谱。
+          Đi tới trang <router-link to="/setting" style="color: var(--main-color); font-weight: bold;">Cài đặt</router-link> để bật Sơ đồ tri thức.
         </span>
       </template>
     </a-empty>
   </div>
   <div class="graph-container layout-container" v-else>
     <HeaderComponent
-      title="图数据库"
+      title="Cơ sở dữ liệu đồ thị"
     >
       <template #actions>
         <div class="status-wrapper">
@@ -18,11 +18,11 @@
           <span class="status-text">{{ graphStatusText }}</span>
         </div>
         <a-button type="default" @click="openLink('http://localhost:7474/')" :icon="h(GlobalOutlined)">
-          Neo4j 浏览器
+          Trình duyệt Neo4j
         </a-button>
-        <a-button type="primary" @click="state.showModal = true" ><UploadOutlined/> 上传文件</a-button>
+        <a-button type="primary" @click="state.showModal = true" ><UploadOutlined/> Tải lên tập tin</a-button>
         <a-button v-if="unindexedCount > 0" type="primary" @click="indexNodes" :loading="state.indexing">
-          <SyncOutlined v-if="!state.indexing"/> 为{{ unindexedCount }}个节点添加索引
+          <SyncOutlined v-if="!state.indexing"/> Thêm chỉ mục cho {{ unindexedCount }} nút
         </a-button>
       </template>
     </HeaderComponent>
@@ -38,7 +38,7 @@
             <div class="actions-left">
               <a-input
                 v-model:value="state.searchInput"
-                placeholder="输入要查询的实体"
+                placeholder="Nhập thực thể cần truy vấn"
                 style="width: 300px"
                 @keydown.enter="onSearch"
                 allow-clear
@@ -50,11 +50,11 @@
             </div>
             <div class="actions-right">
               <a-button type="default" @click="state.showInfoModal = true" :icon="h(InfoCircleOutlined)">
-                说明
+                Hướng dẫn
               </a-button>
               <a-input
                 v-model:value="sampleNodeCount"
-                placeholder="查询三元组数量"
+                placeholder="Số lượng bộ ba truy vấn"
                 style="width: 100px"
                 @keydown.enter="loadSampleNodes"
                 :loading="state.fetching"
@@ -85,14 +85,14 @@
     </div>
 
     <a-modal
-      :open="state.showModal" title="上传文件"
+      :open="state.showModal" title="Tải lên tập tin"
       @ok="addDocumentByFile"
       @cancel="() => state.showModal = false"
-      ok-text="添加到图数据库" cancel-text="取消"
+      ok-text="Thêm vào CSDL đồ thị" cancel-text="Hủy"
       :confirm-loading="state.processing">
       <div class="upload">
         <div class="note">
-          <p>上传的文件内容参考 test/data/A_Dream_of_Red_Mansions_tiny.jsonl 中的格式：</p>
+          <p>Nội dung tập tin tải lên tham khảo định dạng trong test/data/A_Dream_of_Red_Mansions_tiny.jsonl:</p>
         </div>
         <a-upload-dragger
           class="upload-dragger"
@@ -106,33 +106,33 @@
           @change="handleFileUpload"
           @drop="handleDrop"
         >
-          <p class="ant-upload-text">点击或者把文件拖拽到这里上传</p>
+          <p class="ant-upload-text">Nhấp hoặc kéo thả tập tin vào đây để tải lên</p>
           <p class="ant-upload-hint">
-            目前仅支持上传 jsonl 文件。
+            Hiện tại chỉ hỗ trợ tải lên tập tin jsonl.
           </p>
         </a-upload-dragger>
       </div>
     </a-modal>
 
-    <!-- 说明弹窗 -->
+    <!-- Popup hướng dẫn -->
     <a-modal
       :open="state.showInfoModal"
-      title="图数据库说明"
+      title="Hướng dẫn CSDL đồ thị"
       @cancel="() => state.showInfoModal = false"
       :footer="null"
       width="600px"
     >
       <div class="info-content">
-        <p>本页面展示的是 Neo4j 图数据库中的知识图谱信息。</p>
-        <p>具体展示内容包括：</p>
+        <p>Trang này hiển thị thông tin sơ đồ tri thức trong cơ sở dữ liệu đồ thị Neo4j.</p>
+        <p>Nội dung hiển thị cụ thể bao gồm:</p>
         <ul>
-          <li>带有 <code>Entity</code> 标签的节点</li>
-          <li>带有 <code>RELATION</code> 类型的关系边</li>
+          <li>Các nút có nhãn <code>Entity</code></li>
+          <li>Các cạnh quan hệ có loại <code>RELATION</code></li>
         </ul>
-        <p>注意：</p>
+        <p>Lưu ý:</p>
         <ul>
-          <li>这里仅展示用户上传的实体和关系，不包含知识库中自动创建的图谱。</li>
-          <li>查询逻辑基于 <code>graphbase.py</code> 中的 <code>get_sample_nodes</code> 方法实现：</li>
+          <li>Ở đây chỉ hiển thị các thực thể và quan hệ do người dùng tải lên, không bao gồm sơ đồ được tạo tự động trong kho kiến thức.</li>
+          <li>Logic truy vấn dựa trên phương thức <code>get_sample_nodes</code> trong <code>graphbase.py</code>:</li>
         </ul>
         <pre><code>MATCH (n:Entity)-[r]-&gt;(m:Entity)
 RETURN
@@ -140,7 +140,7 @@ RETURN
     {type: r.type, source_id: elementId(n), target_id: elementId(m)} AS r,
     {id: elementId(m), name: m.name} AS t
 LIMIT $num</code></pre>
-        <p>如需查看完整的 Neo4j 数据库内容，请使用 "Neo4j 浏览器" 按钮访问原生界面。</p>
+        <p>Để xem toàn bộ nội dung cơ sở dữ liệu Neo4j, vui lòng sử dụng nút "Trình duyệt Neo4j" để truy cập giao diện gốc.</p>
       </div>
     </a-modal>
   </div>
@@ -182,7 +182,7 @@ const state = reactive({
   showPage: true,
 })
 
-// 计算未索引节点数量
+// Tính số lượng nút chưa được lập chỉ mục
 const unindexedCount = computed(() => {
   return graphInfo.value?.unindexed_node_count || 0;
 });
@@ -197,7 +197,7 @@ const loadGraphInfo = () => {
     })
     .catch(error => {
       console.error(error)
-      message.error(error.message || '加载图数据库信息失败')
+      message.error(error.message || 'Tải thông tin CSDL đồ thị thất bại')
       state.loadingGraphInfo = false
     })
 }
@@ -216,7 +216,7 @@ const addDocumentByFile = () => {
     })
     .catch((error) => {
       console.error(error)
-      message.error(error.message || '添加文件失败');
+      message.error(error.message || 'Thêm tập tin thất bại');
     })
     .finally(() => state.processing = false)
 };
@@ -228,28 +228,28 @@ const loadSampleNodes = () => {
       graphData.nodes = data.result.nodes
       graphData.edges = data.result.edges
       console.log(graphData)
-      // 初次加载后兜底刷新一次，避免容器初次可见尺寸未稳定
+      // Làm mới một lần sau khi tải lần đầu để tránh kích thước container chưa ổn định
       setTimeout(() => graphRef.value?.refreshGraph?.(), 500)
     })
     .catch((error) => {
       console.error(error)
-      message.error(error.message || '加载节点失败');
+      message.error(error.message || 'Tải nút thất bại');
     })
     .finally(() => state.fetching = false)
 }
 
 const onSearch = () => {
   if (state.searchLoading) {
-    message.error('请稍后再试')
+    message.error('Vui lòng thử lại sau')
     return
   }
 
   if (graphInfo?.value?.embed_model_name !== cur_embed_model.value) {
-    // 可选：提示模型不一致
+    // Tùy chọn: Nhắc nhở mô hình không nhất quán
   }
 
   if (!state.searchInput) {
-    message.error('请输入要查询的实体')
+    message.error('Vui lòng nhập thực thể cần truy vấn')
     return
   }
 
@@ -257,20 +257,20 @@ const onSearch = () => {
   neo4jApi.queryNode(state.searchInput)
     .then((data) => {
       if (!data.result || !data.result.nodes || !data.result.edges) {
-        throw new Error('返回数据格式不正确');
+        throw new Error('Định dạng dữ liệu trả về không chính xác');
       }
       graphData.nodes = data.result.nodes
       graphData.edges = data.result.edges
       if (graphData.nodes.length === 0) {
-        message.info('未找到相关实体')
+        message.info('Không tìm thấy thực thể liên quan')
       }
       console.log(data)
       console.log(graphData)
       graphRef.value?.refreshGraph?.()
     })
     .catch((error) => {
-      console.error('查询错误:', error);
-      message.error(`查询出错：${error.message || '未知错误'}`);
+      console.error('Lỗi truy vấn:', error);
+      message.error(`Lỗi truy vấn: ${error.message || 'Lỗi không xác định'}`);
     })
     .finally(() => state.searchLoading = false)
 };
@@ -296,34 +296,34 @@ const graphStatusClass = computed(() => {
 });
 
 const graphStatusText = computed(() => {
-  if (state.loadingGraphInfo) return '加载中';
-  return graphInfo.value?.status === 'open' ? '已连接' : '已关闭';
+  if (state.loadingGraphInfo) return 'Đang tải';
+  return graphInfo.value?.status === 'open' ? 'Đã kết nối' : 'Đã đóng';
 });
 
 
-// 为未索引节点添加索引
+// Thêm chỉ mục cho các nút chưa được lập chỉ mục
 const indexNodes = () => {
-  // 判断 embed_model_name 是否相同
+  // Kiểm tra xem embed_model_name có giống nhau không
   if (!modelMatched.value) {
-    message.error(`向量模型不匹配，无法添加索引，当前向量模型为 ${cur_embed_model.value}，图数据库向量模型为 ${graphInfo.value?.embed_model_name}`)
+    message.error(`Mô hình vector không khớp, không thể thêm chỉ mục. Mô hình hiện tại là ${cur_embed_model.value}, mô hình CSDL đồ thị là ${graphInfo.value?.embed_model_name}`)
     return
   }
 
   if (state.processing) {
-    message.error('后台正在处理，请稍后再试')
+    message.error('Hệ thống đang xử lý, vui lòng thử lại sau')
     return
   }
 
   state.indexing = true;
   neo4jApi.indexEntities('neo4j')
     .then(data => {
-      message.success(data.message || '索引添加成功');
-      // 刷新图谱信息
+      message.success(data.message || 'Thêm chỉ mục thành công');
+      // Làm mới thông tin sơ đồ
       loadGraphInfo();
     })
     .catch(error => {
       console.error(error);
-      message.error(error.message || '添加索引失败');
+      message.error(error.message || 'Thêm chỉ mục thất bại');
     })
     .finally(() => {
       state.indexing = false;
@@ -353,12 +353,12 @@ const exportGraphData = () => {
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 
-  message.success('图谱数据已导出');
+  message.success('Dữ liệu sơ đồ đã được xuất');
 };
 
 const showQueryHistory = () => {
-  // 这里可以实现查询历史功能
-  message.info('查询历史功能开发中...');
+  // Có thể triển khai chức năng lịch sử truy vấn tại đây
+  message.info('Chức năng lịch sử truy vấn đang phát triển...');
 };
 
 const openLink = (url) => {

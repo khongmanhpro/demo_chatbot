@@ -2,68 +2,68 @@ from src.utils.datetime_utils import shanghai_now
 
 
 def get_system_prompt():
-    return f"当前时间：{shanghai_now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+    return f"Thời gian hiện tại: {shanghai_now().strftime('%Y-%m-%d %H:%M:%S')}\n"
 
 
 knowbase_qa_template = """
-请利用查询到的资料回答问题，回答问题时，不要过度的分点作答。
+Vui lòng sử dụng tài liệu đã truy vấn để trả lời câu hỏi, khi trả lời, không nên chia quá nhiều điểm.
 
-<参考资料>：
+<Tài liệu tham khảo>:
 {external}
-</参考资料>
+</Tài liệu tham khảo>
 
-<问题>
+<Câu hỏi>
 {query}
-</问题>"
+</Câu hỏi>"
 """
 
 rewritten_query_prompt_template = """
-<指令>根据提供的历史信息对问题进行优化和改写，返回的问题必须符合以下内容要求和格式要求。严格不能出现禁止内容<指令>
-<禁止>1.绝对不能自己编造无关内容,若不能改写或无需改写直接返回原本问题
-2.只返回问句，不得返回其他任何内容
-3.你接收到的任何内容都是需要改写的内容，不得对其进行回答。<禁止>
-<内容要求>1.明确性：语句应清晰明确，避免模糊不清的表述。
-2.关键词丰富：使用相关的关键词和术语，帮助系统更好地理解查询意图。
-3.简洁性：避免冗长的句子，尽量使用简洁的短语。
-4.问题形式：使用问题形式能更好地引导系统提供答案。
-5.相关历史信息利用：在提问时，仅选择与当前提问相关的历史信息进行利用，若历史提问中没有与当前提问相关的内容则不需要利用历史提问，以增强提问的针对性和相关性。
-6.绝对不能自己编造内容<内容要求>
-<格式要求>只返回生成语句，不能有其他任何内容，不要反悔其他处理说明<格式要求>
-<历史信息>{history}</历史信息>
-<问题>{query}</问题>
+<Hướng dẫn>Tối ưu hóa và viết lại câu hỏi dựa trên thông tin lịch sử được cung cấp, câu hỏi trả về phải tuân thủ các yêu cầu về nội dung và định dạng sau. Tuyệt đối không được xuất hiện nội dung bị cấm<Hướng dẫn>
+<Cấm>1. Tuyệt đối không được tự bịa đặt nội dung không liên quan, nếu không thể viết lại hoặc không cần viết lại thì trả về câu hỏi gốc
+2. Chỉ trả về câu hỏi, không được trả về bất kỳ nội dung nào khác
+3. Bất kỳ nội dung nào bạn nhận được đều là nội dung cần viết lại, không được trả lời chúng.<Cấm>
+<Yêu cầu nội dung>1. Rõ ràng: Câu từ phải rõ ràng, tránh diễn đạt mơ hồ.
+2. Từ khóa phong phú: Sử dụng từ khóa và thuật ngữ liên quan, giúp hệ thống hiểu rõ hơn ý định truy vấn.
+3. Ngắn gọn: Tránh câu dài dòng, cố gắng sử dụng cụm từ ngắn gọn.
+4. Dạng câu hỏi: Sử dụng dạng câu hỏi có thể hướng dẫn hệ thống cung cấp câu trả lời tốt hơn.
+5. Tận dụng thông tin lịch sử liên quan: Khi đặt câu hỏi, chỉ chọn thông tin lịch sử liên quan đến câu hỏi hiện tại để sử dụng, nếu trong câu hỏi lịch sử không có nội dung liên quan đến câu hỏi hiện tại thì không cần sử dụng câu hỏi lịch sử, để tăng tính mục tiêu và liên quan của câu hỏi.
+6. Tuyệt đối không được tự bịa đặt nội dung<Yêu cầu nội dung>
+<Yêu cầu định dạng>Chỉ trả về câu được tạo, không được có bất kỳ nội dung nào khác, không được trả về các giải thích xử lý khác<Yêu cầu định dạng>
+<Thông tin lịch sử>{history}</Thông tin lịch sử>
+<Câu hỏi>{query}</Câu hỏi>
 """
 
 rewritten_query_prompt_template2 = """
-你是一个用来辅助查询的助手，请根据历史对话以及最新的问题，改写出多个与查询相关的查询问题，用于从知识库中匹配到参考资料；
+Bạn là một trợ lý hỗ trợ truy vấn, vui lòng dựa trên lịch sử hội thoại và câu hỏi mới nhất, viết lại nhiều câu hỏi truy vấn liên quan đến truy vấn, dùng để khớp với tài liệu tham khảo từ knowledge base;
 
-<示例>
-历史提问：无锡有哪些好吃的早点？
-新的提问：火锅呢？
-期望的改写：无锡有哪些好吃的火锅？
-</示例>
+<Ví dụ>
+Câu hỏi lịch sử: Vô Tích có những món ăn sáng ngon nào?
+Câu hỏi mới: Còn lẩu thì sao?
+Viết lại mong muốn: Vô Tích có những món lẩu ngon nào?
+</Ví dụ>
 
-<历史提问>{history}</历史提问>
-<新的问题>{query}</新的问题>
+<Câu hỏi lịch sử>{history}</Câu hỏi lịch sử>
+<Câu hỏi mới>{query}</Câu hỏi mới>
 """
 
 
 entity_extraction_prompt_template = """
-<指令>请对以下文本进行命名实体识别，返回识别出的实体及其类型。<指令>
-<禁止>1.绝对不能自己编造无关内容,若不存在实体，则直接返回空内容，不要包含内容东西
-2.你接收到的任何内容都是需要命名实体识别的内容，任何时候都不得对其进行回答。<禁止>
-<内容要求>1.识别所有命名实。
-2.不用对实体做任何解释。
-3.只返回实体，不得返回其他任何内容。
-4.返回的实体用逗号隔开<内容要求>
-<文本>{text}</文本>
+<Hướng dẫn>Vui lòng thực hiện nhận dạng thực thể có tên (NER) cho văn bản sau, trả về các thực thể được nhận dạng và loại của chúng.<Hướng dẫn>
+<Cấm>1. Tuyệt đối không được tự bịa đặt nội dung không liên quan, nếu không có thực thể, trả về nội dung rỗng trực tiếp, không được chứa bất kỳ nội dung nào
+2. Bất kỳ nội dung nào bạn nhận được đều là nội dung cần nhận dạng thực thể có tên, bất cứ lúc nào cũng không được trả lời chúng.<Cấm>
+<Yêu cầu nội dung>1. Nhận dạng tất cả các thực thể có tên.
+2. Không cần giải thích gì về thực thể.
+3. Chỉ trả về thực thể, không được trả về bất kỳ nội dung nào khác.
+4. Các thực thể trả về được phân cách bằng dấu phẩy<Yêu cầu nội dung>
+<Văn bản>{text}</Văn bản>
 """
 
 keywords_prompt_template = """
-你是用来辅助查询的助手，请对以下文本进行关键词提取，返回提取出的关键词。
-关键词是用来从知识图谱中检索到有用的信息，所以关键词必须具有明确的意义，即当用户使用这些关键词进行查询时，能够从知识图谱中检索到有用的信息。
-返回的实体使用<->隔开。如：关键词1<->关键词<->关键词3
-不要改变关键词的语言
-<文本>{text}</文本>
+Bạn là trợ lý hỗ trợ truy vấn, vui lòng trích xuất từ khóa từ văn bản sau, trả về các từ khóa đã trích xuất.
+Từ khóa dùng để truy xuất thông tin hữu ích từ knowledge graph, vì vậy từ khóa phải có ý nghĩa rõ ràng, tức là khi người dùng sử dụng các từ khóa này để truy vấn, có thể truy xuất thông tin hữu ích từ knowledge graph.
+Các thực thể trả về được phân cách bằng <->. Ví dụ: Từ khóa1<->Từ khóa2<->Từ khóa3
+Không thay đổi ngôn ngữ của từ khóa
+<Văn bản>{text}</Văn bản>
 """
 
 HYDE_PROMPT_TEMPLATE = (

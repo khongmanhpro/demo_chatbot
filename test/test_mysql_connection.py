@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-MySQL 数据库连接验证脚本
+Script xác thực kết nối MySQL database
 """
 
 import os
 
-# 添加项目根目录到 Python 路径
+# Thêm thư mục gốc project vào Python path
 # sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent.parent.parent))
 
 
 def load_env_file(env_file=".env"):
-    """加载 .env 文件"""
+    """Tải file .env"""
     env_vars = {}
     if os.path.exists(env_file):
         with open(env_file, encoding="utf-8") as f:
@@ -23,13 +23,13 @@ def load_env_file(env_file=".env"):
 
 
 def test_mysql_connection():
-    """测试 MySQL 连接"""
-    print("=== MySQL 数据库连接验证 ===\n")
+    """Test kết nối MySQL"""
+    print("=== Xác thực kết nối MySQL database ===\n")
 
-    # 加载环境变量
+    # Tải biến môi trường
     env_vars = load_env_file()
 
-    # 检查必需的环境变量
+    # Kiểm tra các biến môi trường bắt buộc
     required_vars = ["MYSQL_HOST", "MYSQL_USER", "MYSQL_PASSWORD", "MYSQL_DATABASE"]
     missing_vars = []
 
@@ -38,14 +38,14 @@ def test_mysql_connection():
             missing_vars.append(var)
 
     if missing_vars:
-        print(f"❌ 缺少必需的环境变量: {', '.join(missing_vars)}")
-        print("\n请在 .env 文件中设置以下变量:")
+        print(f"❌ Thiếu các biến môi trường bắt buộc: {', '.join(missing_vars)}")
+        print("\nVui lòng thiết lập các biến sau trong file .env:")
         for var in missing_vars:
             print(f"  {var}=your_value")
         return False
 
-    # 显示配置信息（隐藏密码）
-    print("📋 数据库配置:")
+    # Hiển thị thông tin cấu hình (ẩn password)
+    print("📋 Cấu hình database:")
     print(f"  Host: {env_vars.get('MYSQL_HOST', 'Not set')}")
     print(f"  User: {env_vars.get('MYSQL_USER', 'Not set')}")
     print(f"  Database: {env_vars.get('MYSQL_DATABASE', 'Not set')}")
@@ -54,10 +54,10 @@ def test_mysql_connection():
     print()
 
     try:
-        # 导入 MySQL 连接管理器
+        # Import MySQL connection manager
         from src.agents.common.toolkits.mysql.connection import MySQLConnectionManager
 
-        # 创建连接配置
+        # Tạo cấu hình kết nối
         mysql_config = {
             "host": env_vars["MYSQL_HOST"],
             "user": env_vars["MYSQL_USER"],
@@ -67,87 +67,87 @@ def test_mysql_connection():
             "charset": env_vars.get("MYSQL_CHARSET", "utf8mb4"),
         }
 
-        # 创建连接管理器
-        print("🔄 正在连接数据库...")
+        # Tạo connection manager
+        print("🔄 Đang kết nối database...")
         conn_manager = MySQLConnectionManager(mysql_config)
 
-        # 测试连接
+        # Test kết nối
         with conn_manager.get_cursor() as cursor:
-            # 测试基本连接
+            # Test kết nối cơ bản
             cursor.execute("SELECT 1 as test")
             result = cursor.fetchone()
             if result and result["test"] == 1:
-                print("✅ 数据库连接成功！")
+                print("✅ Kết nối database thành công!")
 
-                # 获取数据库版本
+                # Lấy phiên bản database
                 cursor.execute("SELECT VERSION() as version")
                 version_info = cursor.fetchone()
-                print(f"📊 MySQL 版本: {version_info['version']}")
+                print(f"📊 Phiên bản MySQL: {version_info['version']}")
 
-                # 获取当前数据库
+                # Lấy database hiện tại
                 cursor.execute("SELECT DATABASE() as db_name")
                 db_info = cursor.fetchone()
-                print(f"🗄️  当前数据库: {db_info['db_name']}")
+                print(f"🗄️  Database hiện tại: {db_info['db_name']}")
 
-                # 获取表数量
+                # Lấy số lượng bảng
                 cursor.execute("SHOW TABLES")
                 tables = cursor.fetchall()
-                print(f"📋 表数量: {len(tables)}")
+                print(f"📋 Số lượng bảng: {len(tables)}")
 
                 if tables:
-                    print("\n📝 数据库表列表:")
-                    for i, table in enumerate(tables[:10]):  # 只显示前10个表
+                    print("\n📝 Danh sách bảng database:")
+                    for i, table in enumerate(tables[:10]):  # Chỉ hiển thị 10 bảng đầu
                         table_name = list(table.values())[0]
                         print(f"  {i + 1}. {table_name}")
 
                     if len(tables) > 10:
-                        print(f"  ... 还有 {len(tables) - 10} 个表未显示")
+                        print(f"  ... Còn {len(tables) - 10} bảng chưa hiển thị")
 
                 return True
             else:
-                print("❌ 数据库连接测试失败")
+                print("❌ Test kết nối database thất bại")
                 return False
 
     except ImportError as e:
-        print(f"❌ 导入错误: {e}")
-        print("请确保已安装 pymysql 依赖")
+        print(f"❌ Lỗi import: {e}")
+        print("Vui lòng đảm bảo đã cài đặt dependency pymysql")
         return False
     except Exception as e:
-        print(f"❌ 连接失败: {e}")
+        print(f"❌ Kết nối thất bại: {e}")
 
-        # 提供故障排除建议
-        print("\n💡 故障排除建议:")
-        print("1. 检查数据库服务是否正在运行")
-        print("2. 验证主机地址和端口是否正确")
-        print("3. 确认用户名和密码是否正确")
-        print("4. 检查数据库是否存在")
-        print("5. 确认网络连接和防火墙设置")
+        # Cung cấp gợi ý khắc phục sự cố
+        print("\n💡 Gợi ý khắc phục sự cố:")
+        print("1. Kiểm tra service database có đang chạy không")
+        print("2. Xác thực địa chỉ host và port có đúng không")
+        print("3. Xác nhận username và password có đúng không")
+        print("4. Kiểm tra database có tồn tại không")
+        print("5. Xác nhận kết nối mạng và cài đặt firewall")
 
         return False
 
 
 def test_tools():
-    """测试 MySQL 工具是否正常工作"""
-    print("\n=== MySQL 工具测试 ===\n")
+    """Test các MySQL tools có hoạt động bình thường không"""
+    print("\n=== Test MySQL tools ===\n")
 
     try:
         from src.agents.common.toolkits.mysql.tools import mysql_list_tables, mysql_describe_table, mysql_query
 
-        print("✅ MySQL 工具导入成功")
+        print("✅ Import MySQL tools thành công")
 
-        # 测试获取表名
-        print("\n🔄 测试获取表名...")
+        # Test lấy tên bảng
+        print("\n🔄 Test lấy tên bảng...")
         result = mysql_list_tables.invoke({})
-        if "失败" not in result and "错误" not in result:
-            print("✅ 获取表名工具正常")
+        if "thất bại" not in result and "lỗi" not in result.lower():
+            print("✅ Tool lấy tên bảng hoạt động bình thường")
         else:
-            print(f"❌ 获取表名工具异常: {result}")
+            print(f"❌ Tool lấy tên bảng bất thường: {result}")
             return False
 
-        # 如果有表，测试获取表结构
-        if "数据库中的表:" in result:
-            print("\n🔄 测试获取表结构...")
-            # 提取第一个表名
+        # Nếu có bảng, test lấy cấu trúc bảng
+        if "Các bảng trong database:" in result:
+            print("\n🔄 Test lấy cấu trúc bảng...")
+            # Trích xuất tên bảng đầu tiên
             lines = result.split("\n")
             for line in lines:
                 if "- " in line and "(" in line:
@@ -158,48 +158,48 @@ def test_tools():
 
             if table_name:
                 structure_result = mysql_describe_table.invoke({"table_name": table_name})
-                if "失败" not in structure_result and "错误" not in structure_result:
-                    print("✅ 获取表结构工具正常")
+                if "thất bại" not in structure_result and "lỗi" not in structure_result.lower():
+                    print("✅ Tool lấy cấu trúc bảng hoạt động bình thường")
                 else:
-                    print(f"❌ 获取表结构工具异常: {structure_result}")
+                    print(f"❌ Tool lấy cấu trúc bảng bất thường: {structure_result}")
                     return False
 
-            # 测试简单查询
-            print("\n🔄 测试SQL查询...")
+            # Test query đơn giản
+            print("\n🔄 Test SQL query...")
             query_result = mysql_query.invoke({"sql": f"SELECT COUNT(*) as total FROM `{table_name}`"})
-            if "失败" not in query_result and "错误" not in query_result:
-                print("✅ SQL查询工具正常")
+            if "thất bại" not in query_result and "lỗi" not in query_result.lower():
+                print("✅ Tool SQL query hoạt động bình thường")
             else:
-                print(f"❌ SQL查询工具异常: {query_result}")
+                print(f"❌ Tool SQL query bất thường: {query_result}")
                 return False
 
         return True
 
     except Exception as e:
-        print(f"❌ 工具测试失败: {e}")
+        print(f"❌ Test tools thất bại: {e}")
         return False
 
 
 def main():
-    """主函数"""
-    print("MySQL 数据库连接和工具验证脚本")
+    """Hàm chính"""
+    print("Script xác thực kết nối và tools MySQL database")
     print("=" * 50)
 
-    # 测试连接
+    # Test kết nối
     connection_ok = test_mysql_connection()
 
     if connection_ok:
-        # 测试工具
+        # Test tools
         tools_ok = test_tools()
 
         print("\n" + "=" * 50)
         if connection_ok and tools_ok:
-            print("🎉 所有测试通过！MySQL 工具包可以正常使用")
+            print("🎉 Tất cả test đều pass! MySQL toolkit có thể sử dụng bình thường")
         else:
-            print("❌ 部分测试失败，请检查配置")
+            print("❌ Một số test thất bại, vui lòng kiểm tra cấu hình")
     else:
         print("\n" + "=" * 50)
-        print("❌ 数据库连接失败，请检查配置")
+        print("❌ Kết nối database thất bại, vui lòng kiểm tra cấu hình")
 
 
 if __name__ == "__main__":

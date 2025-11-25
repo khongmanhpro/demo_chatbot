@@ -1,10 +1,10 @@
 <template>
   <div class="agent-view">
     <div class="agent-view-body">
-      <!-- 智能体选择弹窗 -->
+      <!-- Popup chọn Agent -->
       <a-modal
         v-model:open="chatUIStore.agentModalOpen"
-        title="选择智能体"
+        title="Chọn Agent"
         :width="800"
         :footer="null"
         :maskClosable="true"
@@ -21,7 +21,7 @@
             >
               <div class="agent-card-header">
                 <div class="agent-card-title">
-                  <span class="agent-card-name">{{ agent.name || 'Unknown' }}</span>
+                  <span class="agent-card-name">{{ agent.name || 'Không xác định' }}</span>
                   <StarFilled v-if="agent.id === defaultAgentId" class="default-icon" />
                   <StarOutlined v-else @click.prevent="setAsDefaultAgent(agent.id)" class="default-icon" />
                 </div>
@@ -35,7 +35,7 @@
         </div>
       </a-modal>
 
-      <!-- 中间内容区域 -->
+      <!-- Khu vực nội dung chính -->
       <div class="content">
         <AgentChatComponent
           ref="chatComponentRef"
@@ -47,7 +47,7 @@
           <template #header-right>
             <div type="button" class="agent-nav-btn" @click="toggleConf">
               <Settings2 size="18" class="nav-btn-icon"/>
-              <span class="text">配置</span>
+              <span class="text">Cấu hình</span>
             </div>
             <div v-if="selectedAgentId" type="button" class="agent-nav-btn" @click="toggleMoreMenu">
               <Ellipsis size="18"  class="nav-btn-icon"/>
@@ -56,16 +56,16 @@
         </AgentChatComponent>
       </div>
 
-      <!-- 配置侧边栏 -->
+      <!-- Thanh bên cấu hình -->
       <AgentConfigSidebar
         :isOpen="chatUIStore.isConfigSidebarOpen"
         @close="() => chatUIStore.isConfigSidebarOpen = false"
       />
 
-      <!-- 反馈模态框 -->
+      <!-- Modal phản hồi -->
       <FeedbackModalComponent ref="feedbackModal" :agent-id="selectedAgentId" />
 
-      <!-- 自定义更多菜单 -->
+      <!-- Menu thêm tùy chỉnh -->
       <Teleport to="body">
         <Transition name="menu-fade">
           <div
@@ -79,17 +79,17 @@
           >
             <div class="menu-item" @click="handleShareChat">
               <ShareAltOutlined class="menu-icon" />
-              <span class="menu-text">分享对话</span>
+              <span class="menu-text">Chia sẻ hội thoại</span>
             </div>
             <div class="menu-divider"></div>
             <div class="menu-item" @click="handleFeedback">
               <MessageOutlined class="menu-icon" />
-              <span class="menu-text">查看反馈</span>
+              <span class="menu-text">Xem phản hồi</span>
             </div>
             <div class="menu-divider"></div>
             <div class="menu-item" @click="handlePreview">
               <EyeOutlined class="menu-icon" />
-              <span class="menu-text">预览页面</span>
+              <span class="menu-text">Xem trước trang</span>
             </div>
           </div>
         </Transition>
@@ -121,7 +121,7 @@ import { onClickOutside } from '@vueuse/core';
 
 import { storeToRefs } from 'pinia';
 
-// 组件引用
+// Tham chiếu component
 const feedbackModal = ref(null)
 const chatComponentRef = ref(null)
 
@@ -137,16 +137,16 @@ const {
   defaultAgentId,
 } = storeToRefs(agentStore);
 
-// 设置为默认智能体
+// Đặt làm Agent mặc định
 const setAsDefaultAgent = async (agentId) => {
   if (!agentId || !userStore.isAdmin) return;
 
   try {
     await agentStore.setDefaultAgent(agentId);
-    message.success('已将当前智能体设为默认');
+    message.success('Đã đặt Agent hiện tại làm mặc định');
   } catch (error) {
-    console.error('设置默认智能体错误:', error);
-    message.error(error.message || '设置默认智能体时发生错误');
+    console.error('Lỗi khi đặt Agent mặc định:', error);
+    message.error(error.message || 'Có lỗi xảy ra khi đặt Agent mặc định');
   }
 };
 
@@ -154,18 +154,18 @@ const setAsDefaultAgent = async (agentId) => {
 
 
 
-// 这些方法现在由agentStore处理，无需在组件中定义
+// Các phương thức này hiện được xử lý bởi agentStore, không cần định nghĩa trong component
 
 const loadAgentConfig = async () => {
   try {
     await agentStore.loadAgentConfig();
   } catch (error) {
-    console.error('加载配置出错:', error);
-    message.error('加载配置失败');
+    console.error('Lỗi khi tải cấu hình:', error);
+    message.error('Tải cấu hình thất bại');
   }
 };
 
-// 监听智能体选择变化
+// Theo dõi thay đổi lựa chọn Agent
 watch(
   () => selectedAgentId.value,
   () => {
@@ -173,19 +173,19 @@ watch(
   }
 );
 
-// 选择智能体（使用store方法）
+// Chọn Agent (sử dụng phương thức store)
 const selectAgent = (agentId) => {
   agentStore.selectAgent(agentId);
   // 加载该智能体的配置
   loadAgentConfig();
 };
 
-// 打开智能体选择弹窗
+// Mở popup chọn Agent
 const openAgentModal = () => {
   chatUIStore.agentModalOpen = true;
 };
 
-// 从弹窗中选择智能体
+// Chọn Agent từ popup
 const selectAgentFromModal = (agentId) => {
   selectAgent(agentId);
   chatUIStore.agentModalOpen = false;
@@ -196,16 +196,16 @@ const toggleConf = () => {
   chatUIStore.isConfigSidebarOpen = !chatUIStore.isConfigSidebarOpen
 }
 
-// 更多菜单相关
+// Liên quan đến menu thêm
 const moreMenuRef = ref(null);
 
 const toggleMoreMenu = (event) => {
   event.stopPropagation();
-  // 切换状态，而不是只打开
+  // Chuyển đổi trạng thái, thay vì chỉ mở
   chatUIStore.moreMenuOpen = !chatUIStore.moreMenuOpen;
 
   if (chatUIStore.moreMenuOpen) {
-    // 只在打开时计算位置
+    // Chỉ tính toán vị trí khi mở
     const rect = event.currentTarget.getBoundingClientRect();
     chatUIStore.openMoreMenu(rect.right - 130, rect.bottom + 8);
   }
@@ -215,7 +215,7 @@ const closeMoreMenu = () => {
   chatUIStore.closeMoreMenu();
 };
 
-// 使用 VueUse 的 onClickOutside
+// Sử dụng onClickOutside của VueUse
 onClickOutside(moreMenuRef, () => {
   if (chatUIStore.moreMenuOpen) {
     closeMoreMenu();
@@ -226,17 +226,17 @@ const handleShareChat = async () => {
   closeMoreMenu();
 
   try {
-    // 从聊天组件获取导出数据
+    // Lấy dữ liệu xuất từ component chat
     const exportData = chatComponentRef.value?.getExportPayload?.();
 
     console.log('[AgentView] Export data:', exportData);
 
     if (!exportData) {
-      message.warning('当前没有可导出的对话内容');
+      message.warning('Hiện không có nội dung hội thoại để xuất');
       return;
     }
 
-    // 检查是否有实际的消息内容
+    // Kiểm tra xem có nội dung tin nhắn thực tế không
     const hasMessages = exportData.messages && exportData.messages.length > 0;
     const hasOngoingMessages = exportData.onGoingMessages && exportData.onGoingMessages.length > 0;
 
@@ -245,16 +245,16 @@ const handleShareChat = async () => {
         messages: exportData.messages,
         onGoingMessages: exportData.onGoingMessages
       });
-      message.warning('当前对话暂无内容可导出，请先进行对话');
+      message.warning('Hiện chưa có nội dung hội thoại để xuất, vui lòng trò chuyện trước');
       return;
     }
 
     const result = await ChatExporter.exportToHTML(exportData);
-    message.success(`对话已导出为HTML文件: ${result.filename}`);
+    message.success(`Đã xuất hội thoại thành file HTML: ${result.filename}`);
   } catch (error) {
     console.error('[AgentView] Export error:', error);
-    if (error?.message?.includes('没有可导出的对话内容')) {
-      message.warning('当前对话暂无内容可导出，请先进行对话');
+    if (error?.message?.includes('không có nội dung hội thoại để xuất')) {
+      message.warning('Hiện chưa có nội dung hội thoại để xuất, vui lòng trò chuyện trước');
       return;
     }
     handleChatError(error, 'export');
@@ -333,7 +333,7 @@ const handlePreview = () => {
   overflow: hidden;
 }
 
-// 配置弹窗内容样式
+// Style nội dung popup cấu hình
 .conf-content {
   max-height: 70vh;
   overflow-y: auto;
@@ -378,7 +378,7 @@ const handlePreview = () => {
   }
 }
 
-// 添加新按钮的样式
+// Style nút thêm mới
 .agent-action-buttons {
   margin-top: 16px;
   display: flex;
@@ -441,7 +441,7 @@ const handlePreview = () => {
     margin-left: 4px;
   }
 }
-// 工具选择器样式（与项目风格一致）
+// Style bộ chọn công cụ (nhất quán với phong cách dự án)
 .tools-selector {
   .tools-summary {
     display: flex;
@@ -517,7 +517,7 @@ const handlePreview = () => {
   }
 }
 
-// 工具选择弹窗样式（与项目风格一致）
+// Style popup chọn công cụ (nhất quán với phong cách dự án)
 .tools-modal {
   :deep(.ant-modal-content) {
     border-radius: 8px;
@@ -647,7 +647,7 @@ const handlePreview = () => {
   }
 }
 
-// 多选卡片样式
+// Style thẻ đa chọn
 .multi-select-cards {
   .multi-select-label {
     display: flex;
@@ -724,7 +724,7 @@ const handlePreview = () => {
   }
 }
 
-// 响应式适配
+// Thích ứng responsive
 @media (max-width: 768px) {
   .multi-select-cards {
     .options-grid {
@@ -737,7 +737,7 @@ const handlePreview = () => {
   }
 }
 
-// 智能体选择器样式
+// Style bộ chọn Agent
 .agent-selector {
   border: 1px solid var(--gray-300);
   border-radius: 8px;
@@ -767,7 +767,7 @@ const handlePreview = () => {
   }
 }
 
-// 智能体选择弹窗样式
+// Style popup chọn Agent
 .agent-modal {
   :deep(.ant-modal-content) {
     border-radius: 8px;

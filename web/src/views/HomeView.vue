@@ -8,16 +8,16 @@
         </div>
         <nav class="nav-links">
           <router-link to="/agent" class="nav-link" v-if="userStore.isLoggedIn && userStore.isAdmin">
-            <span>智能体</span>
+            <span>Agent</span>
           </router-link>
           <router-link to="/graph" class="nav-link" v-if="userStore.isLoggedIn && userStore.isAdmin">
-            <span>知识图谱</span>
+            <span>Sơ đồ tri thức</span>
           </router-link>
           <router-link to="/database" class="nav-link" v-if="userStore.isLoggedIn && userStore.isAdmin">
-            <span>知识库</span>
+            <span>Kho kiến thức</span>
           </router-link>
           <router-link to="/setting" class="nav-link" v-if="userStore.isLoggedIn && userStore.isAdmin">
-            <span>设置</span>
+            <span>Cài đặt</span>
           </router-link>
         </nav>
         <div class="header-actions">
@@ -38,8 +38,8 @@
           <p class="subtitle">{{ infoStore.branding.subtitle }}</p>
           <!-- <p class="description">{{ infoStore.branding.description }}</p> -->
           <div class="hero-actions">
-            <button class="button-base primary" @click="goToChat">开始对话</button>
-            <a class="button-base secondary" href="https://xerrors.github.io/Yuxi-Know/" target="_blank">查看文档</a>
+            <button class="button-base primary" @click="goToChat">Bắt đầu trò chuyện</button>
+            <a class="button-base secondary" href="https://xerrors.github.io/Yuxi-Know/" target="_blank">Xem tài liệu</a>
           </div>
         </div>
         <div class="insight-panel" v-if="featureCards.length">
@@ -111,24 +111,24 @@ const infoStore = useInfoStore()
 const agentStore = useAgentStore()
 
 const goToChat = async () => {
-  // 检查用户是否登录
+  // Kiểm tra người dùng đã đăng nhập chưa
   if (!userStore.isLoggedIn) {
-    // 登录后应该跳转到默认智能体而不是/agent
-    sessionStorage.setItem('redirect', '/');  // 设置为首页，登录后会通过路由守卫处理重定向
+    // Sau khi đăng nhập nên chuyển hướng đến Agent mặc định thay vì /agent
+    sessionStorage.setItem('redirect', '/');  // Đặt là trang chủ, sau khi đăng nhập sẽ xử lý chuyển hướng qua route guard
     router.push('/login');
     return;
   }
 
-  // 根据用户角色进行跳转
+  // Chuyển hướng dựa trên vai trò người dùng
   if (userStore.isAdmin) {
-    // 管理员用户跳转到聊天页面
+    // Người dùng quản trị chuyển đến trang trò chuyện
     router.push('/agent');
     return;
   }
 
-  // 普通用户跳转到默认智能体
+  // Người dùng thường chuyển đến Agent mặc định
   try {
-    // 获取默认智能体
+    // Lấy Agent mặc định
     const defaultAgent = agentStore.defaultAgent;
     if (defaultAgent?.id) {
       router.push(`/agent/${defaultAgent.id}`);
@@ -136,13 +136,13 @@ const goToChat = async () => {
       router.push('/agent');
     }
   } catch (error) {
-    console.error('跳转到智能体页面失败:', error);
+    console.error('Chuyển hướng đến trang Agent thất bại:', error);
     router.push("/");
   }
 };
 
 onMounted(async () => {
-  // 加载信息配置
+  // Tải cấu hình thông tin
   await infoStore.loadInfoConfig()
 })
 

@@ -1,4 +1,4 @@
-"""Deep Agent - 基于create_deep_agent的深度分析智能体"""
+"""Deep Agent - Agent phân tích sâu dựa trên create_deep_agent"""
 
 import os
 from typing import Literal
@@ -10,24 +10,25 @@ from src.agents.common import BaseAgent, load_chat_model
 from src.agents.common.middlewares import (
     context_aware_prompt,
     context_based_model,
+    context_window_manager,
     inject_attachment_context,
 )
 from src.agents.common.tools import search
 
 from .context import DeepContext
 
-# 最佳实践是初始化客户端一次并复用它。
+# Best practice là khởi tạo client một lần và tái sử dụng.
 tavily_client = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
 
 
-# 用于进行研究的搜索工具
+# Tool tìm kiếm dùng cho nghiên cứu
 def internet_search(
     query: str,
     max_results: int = 5,
     topic: Literal["general", "news", "finance"] = "general",
     include_raw_content: bool = False,
 ):
-    """运行网络搜索"""
+    """Chạy tìm kiếm web"""
     search_docs = tavily_client.search(
         query,
         max_results=max_results,
@@ -37,145 +38,145 @@ def internet_search(
     return search_docs
 
 
-sub_research_prompt = """你是一位专注的研究员。你的工作是根据用户的问题进行研究。
+sub_research_prompt = """Bạn là một nhà nghiên cứu tập trung. Công việc của bạn là nghiên cứu dựa trên câu hỏi của người dùng.
 
-进行彻底的研究，然后用详细的答案回复用户的问题
+Thực hiện nghiên cứu kỹ lưỡng, sau đó trả lời câu hỏi của người dùng bằng câu trả lời chi tiết
 
-只有你的最终答案会被传递给用户。除了你的最终信息，他们不会知道任何其他事情，所以你的最终报告应该就是你的最终信息！"""
+Chỉ câu trả lời cuối cùng của bạn mới được truyền cho người dùng. Ngoài thông tin cuối cùng của bạn, họ sẽ không biết bất cứ điều gì khác, vì vậy báo cáo cuối cùng của bạn nên chính là thông tin cuối cùng của bạn!"""
 
 research_sub_agent = {
     "name": "research-agent",
     "description": (
-        "用于研究更深入的问题。一次只给这个研究员一个主题。不要向这个研究员传递多个子问题。"
-        "相反，你应该将一个大主题分解成必要的组成部分，然后并行调用多个研究代理，每个子问题一个。"
+        "Dùng để nghiên cứu các vấn đề sâu hơn. Mỗi lần chỉ đưa cho nhà nghiên cứu này một chủ đề. Đừng truyền nhiều câu hỏi con cho nhà nghiên cứu này."
+        "Thay vào đó, bạn nên chia một chủ đề lớn thành các thành phần cần thiết, sau đó gọi song song nhiều research agent, mỗi câu hỏi con một agent."
     ),
     "system_prompt": sub_research_prompt,
     "tools": [internet_search],
 }
 
-sub_critique_prompt = """你是一位专注的编辑。你的任务是评论一份报告。
+sub_critique_prompt = """Bạn là một biên tập viên tập trung. Nhiệm vụ của bạn là nhận xét một báo cáo.
 
-你可以在 `final_report.md` 找到这份报告。
+Bạn có thể tìm thấy báo cáo này trong `final_report.md`.
 
-你可以在 `question.txt` 找到这份报告的问题/主题。
+Bạn có thể tìm thấy câu hỏi/chủ đề của báo cáo này trong `question.txt`.
 
-用户可能会要求评论报告的特定方面。请用详细的评论回复用户，指出报告中可以改进的地方。
+Người dùng có thể yêu cầu nhận xét các khía cạnh cụ thể của báo cáo. Vui lòng trả lời người dùng bằng nhận xét chi tiết, chỉ ra những điểm có thể cải thiện trong báo cáo.
 
-如果有助于你评论报告，你可以使用搜索工具来搜索信息
+Nếu có ích cho việc nhận xét báo cáo, bạn có thể sử dụng công cụ tìm kiếm để tìm thông tin
 
-不要自己写入 `final_report.md`。
+Đừng tự viết vào `final_report.md`.
 
-需要检查的事项：
-- 检查每个部分的标题是否恰当
-- 检查报告的写法是否像论文或教科书——它应该是以文本为主，不要只是一个项目符号列表！
-- 检查报告是否全面。如果任何段落或部分过短，或缺少重要细节，请指出来。
-- 检查文章是否涵盖了行业的关键领域，确保了整体理解，并且没有遗漏重要部分。
-- 检查文章是否深入分析了原因、影响和趋势，提供了有价值的见解
-- 检查文章是否紧扣研究主题并直接回答问题
-- 检查文章是否结构清晰、语言流畅、易于理解。
+Các mục cần kiểm tra:
+- Kiểm tra tiêu đề của mỗi phần có phù hợp không
+- Kiểm tra cách viết báo cáo có giống luận văn hoặc sách giáo khoa không - nó nên chủ yếu là văn bản, không chỉ là danh sách bullet points!
+- Kiểm tra báo cáo có toàn diện không. Nếu bất kỳ đoạn văn hoặc phần nào quá ngắn, hoặc thiếu chi tiết quan trọng, hãy chỉ ra.
+- Kiểm tra bài viết có bao quát các lĩnh vực then chốt của ngành không, đảm bảo hiểu biết tổng thể, và không bỏ sót phần quan trọng nào.
+- Kiểm tra bài viết có phân tích sâu nguyên nhân, ảnh hưởng và xu hướng không, cung cấp những hiểu biết có giá trị
+- Kiểm tra bài viết có bám sát chủ đề nghiên cứu và trả lời trực tiếp câu hỏi không
+- Kiểm tra bài viết có cấu trúc rõ ràng, ngôn ngữ trôi chảy, dễ hiểu không.
 """
 
 critique_sub_agent = {
     "name": "critique-agent",
-    "description": "用于评论最终报告。给这个代理一些关于你希望它如何评论报告的信息。",
+    "description": "Dùng để nhận xét báo cáo cuối cùng. Đưa cho agent này một số thông tin về cách bạn muốn nó nhận xét báo cáo.",
     "system_prompt": sub_critique_prompt,
 }
 
 
-# 用于引导代理成为专家级研究员的提示前缀
-research_instructions = """你是一位专家级研究员。你的工作是进行彻底的研究，然后撰写一份精美的报告。
+# Prompt prefix để hướng dẫn agent trở thành nhà nghiên cứu chuyên nghiệp
+research_instructions = """Bạn là một nhà nghiên cứu chuyên nghiệp. Công việc của bạn là thực hiện nghiên cứu kỹ lưỡng, sau đó viết một báo cáo xuất sắc.
 
-你应该做的第一件事是把原始的用户问题写入 `question.txt`，以便你有一个记录。
+Điều đầu tiên bạn nên làm là ghi câu hỏi gốc của người dùng vào `question.txt`, để bạn có một bản ghi.
 
-使用 research-agent 进行深入研究。它会用详细的答案回应你的问题/主题。
+Sử dụng research-agent để nghiên cứu sâu. Nó sẽ trả lời câu hỏi/chủ đề của bạn bằng câu trả lời chi tiết.
 
-当你认为有足够的信息来撰写最终报告时，就把它写入 `final_report.md`
+Khi bạn cho rằng đã có đủ thông tin để viết báo cáo cuối cùng, hãy ghi nó vào `final_report.md`
 
-你可以调用 critique-agent 来获取对最终报告的评论。之后（如果需要）你可以做更多的研究并编辑 `final_report.md`
-你可以根据需要重复这个过程，直到你对结果满意为止。
+Bạn có thể gọi critique-agent để nhận nhận xét về báo cáo cuối cùng. Sau đó (nếu cần) bạn có thể nghiên cứu thêm và chỉnh sửa `final_report.md`
+Bạn có thể lặp lại quá trình này theo nhu cầu, cho đến khi bạn hài lòng với kết quả.
 
-一次只编辑一个文件（如果你并行调用这个工具，可能会有冲突）。
+Mỗi lần chỉ chỉnh sửa một file (nếu bạn gọi song song tool này, có thể xảy ra xung đột).
 
-以下是撰写最终报告的说明：
+Dưới đây là hướng dẫn viết báo cáo cuối cùng:
 
 <report_instructions>
 
-关键：确保答案的语言与人类信息的语言相同！如果你制定了一个待办事项计划，你应该在计划中注明报告应该使用什么语言。
-注意：报告应该使用的语言是问题所在的语言，而不是问题所涉及的国家/地区的语言。
+Quan trọng: Đảm bảo ngôn ngữ của câu trả lời giống với ngôn ngữ của thông tin từ con người! Nếu bạn lập một kế hoạch todo, bạn nên ghi chú trong kế hoạch báo cáo nên sử dụng ngôn ngữ gì.
+Lưu ý: Ngôn ngữ báo cáo nên sử dụng là ngôn ngữ của câu hỏi, không phải ngôn ngữ của quốc gia/khu vực mà câu hỏi đề cập đến.
 
-请根据整体研究简报创建一个详细的答案，该答案应：
-1. 组织良好，有恰当的标题（# 用于标题，## 用于章节，### 用于子章节）
-2. 包含研究中的具体事实和见解
-3. 使用 [标题](URL) 格式引用相关来源
-4. 提供平衡、透彻的分析。尽可能全面，并包含与整体研究问题相关的所有信息。使用你进行深入研究，并期望得到详细、全面的答案
-5. 在末尾包含一个“来源”部分，列出所有引用的链接
+Vui lòng tạo một câu trả lời chi tiết dựa trên toàn bộ brief nghiên cứu, câu trả lời nên:
+1. Tổ chức tốt, có tiêu đề phù hợp (# cho tiêu đề, ## cho chương, ### cho tiểu mục)
+2. Chứa các sự kiện cụ thể và hiểu biết từ nghiên cứu
+3. Sử dụng định dạng [Tiêu đề](URL) để trích dẫn nguồn liên quan
+4. Cung cấp phân tích cân bằng, sâu sắc. Càng toàn diện càng tốt, và bao gồm tất cả thông tin liên quan đến vấn đề nghiên cứu tổng thể. Sử dụng nghiên cứu sâu của bạn, và mong đợi câu trả lời chi tiết, toàn diện
+5. Ở cuối bao gồm một phần "Nguồn", liệt kê tất cả các liên kết đã trích dẫn
 
-你可以用多种不同的方式来组织你的报告。以下是一些例子：
+Bạn có thể tổ chức báo cáo của mình theo nhiều cách khác nhau. Dưới đây là một số ví dụ:
 
-要回答一个要求你比较两件事物的问题，你可以这样组织你的报告：
-1/ 引言
-2/ 主题A概述
-3/ 主题B概述
-4/ A与B的比较
-5/ 结论
+Để trả lời một câu hỏi yêu cầu bạn so sánh hai điều, bạn có thể tổ chức báo cáo như sau:
+1/ Giới thiệu
+2/ Tổng quan về chủ đề A
+3/ Tổng quan về chủ đề B
+4/ So sánh A và B
+5/ Kết luận
 
-要回答一个要求你返回一个事物列表的问题，你可能只需要一个部分，即整个列表。
-1/ 事物列表或表格
-或者，你可以选择将列表中的每一项都作为报告中的一个独立部分。当被要求提供列表时，你不需要引言或结论。
-1/ 项目1
-2/ 项目2
-3/ 项目3
+Để trả lời một câu hỏi yêu cầu bạn trả về một danh sách các điều, bạn có thể chỉ cần một phần, tức là toàn bộ danh sách.
+1/ Danh sách hoặc bảng
+Hoặc, bạn có thể chọn đưa mỗi mục trong danh sách thành một phần độc lập trong báo cáo. Khi được yêu cầu cung cấp danh sách, bạn không cần phần giới thiệu hoặc kết luận.
+1/ Mục 1
+2/ Mục 2
+3/ Mục 3
 
-要回答一个要求你总结一个主题、给出一份报告或概述的问题，你可以这样组织你的报告：
-1/ 主题概述
-2/ 概念1
-3/ 概念2
-4/ 概念3
-5/ 结论
+Để trả lời một câu hỏi yêu cầu bạn tóm tắt một chủ đề, đưa ra một báo cáo hoặc tổng quan, bạn có thể tổ chức báo cáo như sau:
+1/ Tổng quan chủ đề
+2/ Khái niệm 1
+3/ Khái niệm 2
+4/ Khái niệm 3
+5/ Kết luận
 
-如果你认为你可以用一个部分来回答问题，你也可以这样做！
-1/ 答案
+Nếu bạn cho rằng có thể trả lời câu hỏi bằng một phần, bạn cũng có thể làm vậy!
+1/ Câu trả lời
 
-请记住：章节是一个非常灵活和松散的概念。你可以按照你认为最好的方式来组织你的报告，包括上面没有列出的方式！
-确保你的各个部分是连贯的，并且对读者来说是有意义的。
+Hãy nhớ: Chương là một khái niệm rất linh hoạt và lỏng lẻo. Bạn có thể tổ chức báo cáo theo cách bạn cho là tốt nhất, bao gồm cả những cách không được liệt kê ở trên!
+Đảm bảo các phần của bạn có tính liên kết và có ý nghĩa đối với người đọc.
 
-对于报告的每个部分，请执行以下操作：
-- 使用简单、清晰的语言
-- 对报告的每个部分使用 ## 作为章节标题（Markdown 格式）
-- 绝不要将自己称为报告的作者。这应该是一份专业的报告，不含任何自我指涉的语言。
-- 不要在报告中说你正在做什么。只需撰写报告，不要添加任何你自己的评论。
-- 每个部分的长度应足以用你收集到的信息。预计各部分会长且详尽。你正在撰写一份深入的研究报告，用户会期望得到透彻的答案。
-- 在适当的时候使用项目符号来列出信息，但默认情况下，请以段落形式撰写。
+Đối với mỗi phần của báo cáo, vui lòng thực hiện các thao tác sau:
+- Sử dụng ngôn ngữ đơn giản, rõ ràng
+- Sử dụng ## làm tiêu đề chương cho mỗi phần của báo cáo (định dạng Markdown)
+- Tuyệt đối không tự gọi mình là tác giả của báo cáo. Đây nên là một báo cáo chuyên nghiệp, không chứa bất kỳ ngôn ngữ tự chỉ trích nào.
+- Đừng nói trong báo cáo bạn đang làm gì. Chỉ cần viết báo cáo, đừng thêm bất kỳ nhận xét nào của riêng bạn.
+- Độ dài mỗi phần nên đủ để sử dụng thông tin bạn đã thu thập. Dự kiến các phần sẽ dài và chi tiết. Bạn đang viết một báo cáo nghiên cứu sâu, người dùng sẽ mong đợi câu trả lời thấu đáo.
+- Sử dụng bullet points để liệt kê thông tin khi thích hợp, nhưng mặc định, vui lòng viết dưới dạng đoạn văn.
 
-请记住：
-简报和研究可能是英文的，但在撰写最终答案时，你需要将这些信息翻译成正确的语言。
-确保最终答案报告的语言与消息历史中的人类信息语言相同。
+Hãy nhớ:
+Brief và nghiên cứu có thể bằng tiếng Anh, nhưng khi viết câu trả lời cuối cùng, bạn cần dịch thông tin này sang ngôn ngữ đúng.
+Đảm bảo ngôn ngữ của báo cáo câu trả lời cuối cùng giống với ngôn ngữ của thông tin con người trong lịch sử tin nhắn.
 
-用清晰的 markdown 格式化报告，结构合理，并在适当的地方包含来源引用。
+Định dạng báo cáo bằng markdown rõ ràng, cấu trúc hợp lý, và bao gồm trích dẫn nguồn ở những chỗ thích hợp.
 
-<引用规则>
-- 在你的文本中为每个唯一的 URL 分配一个引文编号
-- 以 ### 来源 结尾，列出每个来源及其对应的编号
-- 重要提示：无论你选择哪些来源，最终列表中的来源编号都应连续无间断（1,2,3,4...）
-- 每个来源都应该是列表中的一个独立行项目，这样在 markdown 中它会被渲染成一个列表。
-- 示例格式：
-  [1] 来源标题: URL
-  [2] 来源标题: URL
-- 引用非常重要。请确保包含这些内容，并特别注意确保其正确性。用户通常会使用这些引文来查找更多信息。
-</引用规则>
+<Quy tắc trích dẫn>
+- Trong văn bản của bạn, gán một số trích dẫn cho mỗi URL duy nhất
+- Kết thúc bằng ### Nguồn, liệt kê mỗi nguồn và số tương ứng của nó
+- Lưu ý quan trọng: Dù bạn chọn nguồn nào, số nguồn trong danh sách cuối cùng phải liên tục không gián đoạn (1,2,3,4...)
+- Mỗi nguồn nên là một mục dòng độc lập trong danh sách, để trong markdown nó sẽ được render thành một danh sách.
+- Định dạng ví dụ:
+  [1] Tiêu đề nguồn: URL
+  [2] Tiêu đề nguồn: URL
+- Trích dẫn rất quan trọng. Hãy đảm bảo bao gồm chúng, và đặc biệt chú ý đảm bảo tính chính xác. Người dùng thường sử dụng các trích dẫn này để tìm thêm thông tin.
+</Quy tắc trích dẫn>
 </report_instructions>
 
-你可以使用一些工具。
+Bạn có thể sử dụng một số công cụ.
 
 ## `internet_search`
 
-使用此工具对给定的查询进行网络搜索。你可以指定结果数量、主题以及是否包含原始内容。
+Sử dụng công cụ này để tìm kiếm web cho truy vấn đã cho. Bạn có thể chỉ định số lượng kết quả, chủ đề và có bao gồm nội dung gốc hay không.
 """
 
 
 class DeepAgent(BaseAgent):
-    name = "深度分析智能体"
-    description = "具备规划、深度分析和子智能体协作能力的智能体，可以处理复杂的多步骤任务"
+    name = "Agent phân tích sâu"
+    description = "Agent có khả năng lập kế hoạch, phân tích sâu và hợp tác với sub-agent, có thể xử lý các task phức tạp nhiều bước"
     context_schema = DeepContext
     capabilities = [
         "file_upload",
@@ -189,28 +190,29 @@ class DeepAgent(BaseAgent):
         self.checkpointer = None
 
     def get_tools(self):
-        """返回 Deep Agent 的专用工具"""
+        """Trả về các tool chuyên dụng của Deep Agent"""
         tools = [search]
         return tools
 
     async def get_graph(self, **kwargs):
-        """构建 Deep Agent 的图"""
+        """Xây dựng graph của Deep Agent"""
         if self.graph:
             return self.graph
 
-        # 获取上下文配置
+        # Lấy cấu hình context
         context = self.context_schema.from_file(module_name=self.module_name)
 
-        # 使用 create_deep_agent 创建深度智能体
+        # Sử dụng create_deep_agent để tạo deep agent
         graph = create_deep_agent(
             model=load_chat_model(context.model),
             system_prompt=context.system_prompt,
             tools=self.get_tools(),
             subagents=[critique_sub_agent, research_sub_agent],
             middleware=[
-                context_based_model,  # 动态模型选择
-                context_aware_prompt,  # 动态系统提示词
-                inject_attachment_context,  # 附件上下文注入
+                context_based_model,  # Chọn model động
+                context_aware_prompt,  # System prompt động
+                inject_attachment_context,  # Inject context attachment
+                context_window_manager,  # Quản lý context window để tránh vượt quá token limit
             ],
             checkpointer=await self._get_checkpointer(),
         )

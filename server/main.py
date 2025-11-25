@@ -13,7 +13,7 @@ from server.utils.lifespan import lifespan
 from server.utils.auth_middleware import is_public_path
 from server.utils.common_utils import setup_logging
 
-# 设置日志配置
+# Thiết lập cấu hình logging
 setup_logging()
 
 RATE_LIMIT_MAX_ATTEMPTS = 10
@@ -24,10 +24,17 @@ RATE_LIMIT_ENDPOINTS = {("/api/auth/token", "POST")}
 _login_attempts: defaultdict[str, deque[float]] = defaultdict(deque)
 _attempt_lock = asyncio.Lock()
 
+from server.utils.error_handlers import register_error_handlers
+
 app = FastAPI(lifespan=lifespan)
+
+# Register global error handlers and correlation ID middleware
+register_error_handlers(app)
+
 app.include_router(router, prefix="/api")
 
-# CORS 设置
+
+# Cấu hình CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -65,7 +72,7 @@ class LoginRateLimitMiddleware(BaseHTTPMiddleware):
                     retry_after = int(max(1, RATE_LIMIT_WINDOW_SECONDS - (now - attempt_history[0])))
                     return JSONResponse(
                         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                        content={"detail": "登录尝试过于频繁，请稍后再试"},
+                        content={"detail": "Thử đăng nhập quá thường xuyên, vui lòng thử lại sau"},
                         headers={"Retry-After": str(retry_after)},
                     )
 
@@ -82,40 +89,40 @@ class LoginRateLimitMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-# 鉴权中间件
+# Middleware xác thực
 class AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        # 获取请求路径
+        # Lấy đường dẫn request
         path = request.url.path
 
-        # 检查是否为公开路径，公开路径无需身份验证
+        # Kiểm tra xem có phải đường dẫn public không, đường dẫn public không cần xác thực
         if is_public_path(path):
             return await call_next(request)
 
         if not path.startswith("/api"):
-            # 非API路径，可能是前端路由或静态资源
+            # Không phải đường dẫn API, có thể là frontend route hoặc static resource
             return await call_next(request)
 
-        # # 提取Authorization头
-        # auth_header = request.headers.get("Authorization")
-        # if not auth_header or not auth_header.startswith("Bearer "):
-        #     return JSONResponse(
-        #         status_code=status.HTTP_401_UNAUTHORIZED,
-        #         content={"detail": f"请先登录。Path: {path}"},
-        #         headers={"WWW-Authenticate": "Bearer"}
-        #     )
+        # Trích xuất Authorization header
+        auth_header = request.headers.get("Authorization")
+        if not auth_header or not auth_header.startswith("Bearer "):
+            return JSONResponse(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                content={"detail": f"Vui lòng đăng nhập trước. Path: {path}"},
+                headers={"WWW-Authenticate": "Bearer"}
+            )
 
-        # # 获取token
-        # token = auth_header.split("Bearer ")[1]
+        # Lấy token
+        token = auth_header.split("Bearer ")[1]
 
-        # # 添加token到请求状态，后续路由可以直接使用
-        # request.state.token = token
+        # Thêm token vào request state, các route sau có thể sử dụng trực tiếp
+        request.state.token = token
 
-        # 继续处理请求
+        # Tiếp tục xử lý request
         return await call_next(request)
 
 
-# 添加鉴权中间件
+# Thêm middleware xác thực
 app.add_middleware(LoginRateLimitMiddleware)
 app.add_middleware(AuthMiddleware)
 

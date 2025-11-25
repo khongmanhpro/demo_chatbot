@@ -1,18 +1,18 @@
 """
-MinIO 存储工具函数
-简化的存储操作辅助函数
+MinIO storage utility functions
+Các hàm tiện ích hỗ trợ thao tác storage đơn giản hóa
 """
 
 import os
 
 
 def get_file_size(file_path: str) -> int:
-    """获取文件大小"""
+    """Lấy kích thước file"""
     return os.path.getsize(file_path)
 
 
 def generate_unique_filename(original_name: str) -> str:
-    """生成唯一的文件名"""
+    """Tạo tên file duy nhất"""
     import uuid
 
     name_parts = original_name.rsplit(".", 1)

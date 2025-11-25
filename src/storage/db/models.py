@@ -184,38 +184,38 @@ class ConversationStats(Base):
 
 
 class User(Base):
-    """用户模型"""
+    """Model người dùng"""
 
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    username = Column(String, nullable=False, unique=True, index=True)  # 显示名称，2-20字符
-    user_id = Column(String, nullable=False, unique=True, index=True)  # 登录ID，根据用户名生成
-    phone_number = Column(String, nullable=True, unique=True, index=True)  # 手机号，可选登录方式
-    avatar = Column(String, nullable=True)  # 头像URL
+    username = Column(String, nullable=False, unique=True, index=True)  # Tên hiển thị, 2-20 ký tự
+    user_id = Column(String, nullable=False, unique=True, index=True)  # ID đăng nhập, được tạo từ username
+    phone_number = Column(String, nullable=True, unique=True, index=True)  # Số điện thoại, phương thức đăng nhập tùy chọn
+    avatar = Column(String, nullable=True)  # URL avatar
     password_hash = Column(String, nullable=False)
-    role = Column(String, nullable=False, default="user")  # 角色: superadmin, admin, user
+    role = Column(String, nullable=False, default="user")  # Vai trò: superadmin, admin, user
     created_at = Column(DateTime, default=utc_now)
     last_login = Column(DateTime, nullable=True)
 
-    # 登录失败限制相关字段
-    login_failed_count = Column(Integer, nullable=False, default=0)  # 登录失败次数
-    last_failed_login = Column(DateTime, nullable=True)  # 最后一次登录失败时间
-    login_locked_until = Column(DateTime, nullable=True)  # 锁定到什么时候
+    # Các trường liên quan đến giới hạn đăng nhập thất bại
+    login_failed_count = Column(Integer, nullable=False, default=0)  # Số lần đăng nhập thất bại
+    last_failed_login = Column(DateTime, nullable=True)  # Thời gian đăng nhập thất bại lần cuối
+    login_locked_until = Column(DateTime, nullable=True)  # Khóa đến khi nào
 
-    # 软删除相关字段
-    is_deleted = Column(Integer, nullable=False, default=0, index=True)  # 是否已删除：0=否，1=是
-    deleted_at = Column(DateTime, nullable=True)  # 删除时间
+    # Các trường liên quan đến soft delete
+    is_deleted = Column(Integer, nullable=False, default=0, index=True)  # Đã xóa chưa: 0=chưa, 1=đã xóa
+    deleted_at = Column(DateTime, nullable=True)  # Thời gian xóa
 
-    # 关联操作日志
+    # Liên kết với operation logs
     operation_logs = relationship("OperationLog", back_populates="user", cascade="all, delete-orphan")
 
     def to_dict(self, include_password=False):
-        # SQLite 存储 naive datetime，需要标记为 UTC 后再转换
+        # SQLite lưu naive datetime, cần đánh dấu UTC trước khi chuyển đổi
         def format_utc_datetime(dt_value):
             if dt_value is None:
                 return None
-            # 如果是 naive datetime，假设它是 UTC（因为代码中使用 utc_now() 存储）
+            # Nếu là naive datetime, giả định nó là UTC (vì code sử dụng utc_now() để lưu)
             if dt_value.tzinfo is None:
                 dt_value = dt_value.replace(tzinfo=dt.UTC)
             return utc_isoformat(dt_value)
@@ -240,14 +240,14 @@ class User(Base):
         return result
 
     def is_login_locked(self):
-        """检查用户是否处于登录锁定状态"""
+        """Kiểm tra xem user có đang bị khóa đăng nhập không"""
         lock_deadline = coerce_datetime(self.login_locked_until)
         if lock_deadline is None:
             return False
         return utc_now() < lock_deadline
 
     def get_remaining_lock_time(self):
-        """获取剩余锁定时间（秒）"""
+        """Lấy thời gian khóa còn lại (giây)"""
         lock_deadline = coerce_datetime(self.login_locked_until)
         if lock_deadline is None:
             return 0
@@ -255,19 +255,19 @@ class User(Base):
         return max(0, remaining)
 
     def calculate_lock_duration(self):
-        """根据失败次数计算锁定时长（秒）"""
+        """Tính thời gian khóa dựa trên số lần thất bại (giây)"""
         if self.login_failed_count < 10:
             return 0
 
-        # 从第10次失败开始，等待时间从1秒开始，每次翻倍
+        # Từ lần thất bại thứ 10 trở đi, thời gian chờ bắt đầu từ 1 giây, mỗi lần nhân đôi
         wait_seconds = 2 ** (self.login_failed_count - 10)
 
-        # 最大锁定时间：365天
+        # Thời gian khóa tối đa: 365 ngày
         max_seconds = 365 * 24 * 60 * 60
         return min(wait_seconds, max_seconds)
 
     def increment_failed_login(self):
-        """增加登录失败次数并设置锁定时间"""
+        """Tăng số lần đăng nhập thất bại và thiết lập thời gian khóa"""
         self.login_failed_count += 1
         self.last_failed_login = utc_now()
 
@@ -276,14 +276,14 @@ class User(Base):
             self.login_locked_until = utc_now() + dt.timedelta(seconds=lock_duration)
 
     def reset_failed_login(self):
-        """重置登录失败相关字段"""
+        """Reset các trường liên quan đến đăng nhập thất bại"""
         self.login_failed_count = 0
         self.last_failed_login = None
         self.login_locked_until = None
 
 
 class OperationLog(Base):
-    """操作日志模型"""
+    """Model operation log"""
 
     __tablename__ = "operation_logs"
 
@@ -294,7 +294,7 @@ class OperationLog(Base):
     ip_address = Column(String, nullable=True)
     timestamp = Column(DateTime, default=utc_now)
 
-    # 关联用户
+    # Liên kết với user
     user = relationship("User", back_populates="operation_logs")
 
     def to_dict(self):

@@ -1,7 +1,7 @@
 <template>
   <div class="not-found">
-    <h1>404 - 页面还没做</h1>
-    <p>Sorry, Yemian has not been zuoed.</p>
+    <h1>404 - Trang chưa hoàn thiện</h1>
+    <p>Xin lỗi, trang này đang được xây dựng.</p>
   </div>
 </template>
 

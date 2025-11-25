@@ -8,7 +8,7 @@
           class="agent-selector"
           @click="openAgentModal"
         >
-          <span class="agent-name">{{ selectedAgentName || '选择智能体' }}</span>
+          <span class="agent-name">{{ selectedAgentName || 'Chọn Agent' }}</span>
           <ChevronDown size="16" class="switch-icon" />
         </div>
         <div class="header-actions">
@@ -21,7 +21,7 @@
         <button type="text" @click="createNewChat" class="new-chat-btn" :disabled="chatUIStore.creatingNewChat">
           <LoaderCircle v-if="chatUIStore.creatingNewChat" size="20" class="loading-icon" />
           <MessageSquarePlus v-else size="20" />
-          创建新对话
+          Tạo cuộc trò chuyện mới
         </button>
       </div>
       <div class="conversation-list">
@@ -35,17 +35,17 @@
               :class="{ 'active': currentChatId === chat.id }"
               @click="selectChat(chat)"
             >
-              <div class="conversation-title">{{ chat.title || '新的对话' }}</div>
+              <div class="conversation-title">{{ chat.title || 'Cuộc trò chuyện mới' }}</div>
               <div class="actions-mask"></div>
               <div class="conversation-actions">
                 <a-dropdown :trigger="['click']" @click.stop>
                   <template #overlay>
                     <a-menu>
                       <a-menu-item key="rename" @click.stop="renameChat(chat.id)">
-                        <EditOutlined /> 重命名
+                        <EditOutlined /> Đổi tên
                       </a-menu-item>
                       <a-menu-item key="delete" @click.stop="deleteChat(chat.id)">
-                        <DeleteOutlined /> 删除
+                        <DeleteOutlined /> Xóa
                       </a-menu-item>
                     </a-menu>
                   </template>
@@ -58,7 +58,7 @@
           </div>
         </template>
         <div v-else class="empty-list">
-          暂无对话历史
+          Chưa có lịch sử trò chuyện
         </div>
       </div>
     </div>
@@ -123,9 +123,9 @@ const selectedAgentName = computed(() => {
 
 const groupedChats = computed(() => {
   const groups = {
-    '今天': [],
-    '七天内': [],
-    '三十天内': [],
+    'Hôm nay': [],
+    'Trong 7 ngày': [],
+    'Trong 30 ngày': [],
   };
 
   // 确保使用北京时间进行比较
@@ -149,11 +149,11 @@ const groupedChats = computed(() => {
       return;
     }
     if (chatDate.isAfter(today)) {
-      groups['今天'].push(chat);
+      groups['Hôm nay'].push(chat);
     } else if (chatDate.isAfter(sevenDaysAgo)) {
-      groups['七天内'].push(chat);
+      groups['Trong 7 ngày'].push(chat);
     } else if (chatDate.isAfter(thirtyDaysAgo)) {
-      groups['三十天内'].push(chat);
+      groups['Trong 30 ngày'].push(chat);
     } else {
       const monthKey = chatDate.format('YYYY-MM');
       if (!groups[monthKey]) {
@@ -193,7 +193,7 @@ const renameChat = async (chatId) => {
 
     let newTitle = chat.title;
     Modal.confirm({
-      title: '重命名对话',
+      title: 'Đổi tên cuộc trò chuyện',
       content: h('div', { style: { marginTop: '12px' } }, [
         h('input', {
           value: newTitle,
@@ -201,11 +201,11 @@ const renameChat = async (chatId) => {
           onInput: (e) => { newTitle = e.target.value; }
         })
       ]),
-      okText: '确认',
-      cancelText: '取消',
+      okText: 'Xác nhận',
+      cancelText: 'Hủy',
       onOk: () => {
         if (!newTitle.trim()) {
-          message.warning('标题不能为空');
+          message.warning('Tiêu đề không được để trống');
           return Promise.reject();
         }
         emit('rename-chat', { chatId, title: newTitle });

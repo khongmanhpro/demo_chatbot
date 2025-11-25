@@ -1,29 +1,29 @@
 <template>
   <div class="login-view" :class="{ 'has-alert': serverStatus === 'error' }">
-    <!-- 服务状态提示 -->
+    <!-- Nhắc nhở trạng thái dịch vụ -->
     <div v-if="serverStatus === 'error'" class="server-status-alert">
       <div class="alert-content">
         <exclamation-circle-outlined class="alert-icon" />
         <div class="alert-text">
-          <div class="alert-title">服务端连接失败</div>
+          <div class="alert-title">Kết nối máy chủ thất bại</div>
           <div class="alert-message">{{ serverError }}</div>
         </div>
         <a-button type="link" size="small" @click="checkServerHealth" :loading="healthChecking">
-          重试
+          Thử lại
         </a-button>
       </div>
     </div>
 
     <div class="login-top-action">
       <a-button type="text" size="small" class="back-home-btn" @click="goHome">
-        返回首页
+        Về trang chủ
       </a-button>
     </div>
 
     <div class="login-layout">
-      <!-- 左侧图片区域 -->
+      <!-- Khu vực hình ảnh bên trái -->
       <div class="login-image-section">
-        <img :src="loginBgImage" alt="登录背景" class="login-bg-image" />
+        <img :src="loginBgImage" alt="Nền đăng nhập" class="login-bg-image" />
         <div class="image-overlay">
           <div class="brand-info">
              <h1 class="brand-title">{{ brandName }}</h1>
@@ -31,54 +31,54 @@
              <p class="brand-description">{{ brandDescription }}</p>
            </div>
           <div class="brand-copyright">
-            <p>{{ infoStore.footer?.copyright || 'Yuxi-Know' }}. {{ infoStore.branding?.copyright || '版权所有' }}</p>
+            <p>{{ infoStore.footer?.copyright || 'Yuxi-Know' }}. {{ infoStore.branding?.copyright || 'Bản quyền thuộc về' }}</p>
           </div>
         </div>
       </div>
 
-      <!-- 右侧登录表单区域 -->
+      <!-- Khu vực form đăng nhập bên phải -->
       <div class="login-form-section">
         <div class="login-container">
           <header class="login-header">
-            <p class="login-title">欢迎登录</p>
+            <p class="login-title">Chào mừng đăng nhập</p>
             <h1 class="login-brand">{{ brandName }}</h1>
             <p v-if="!isFirstRun && brandSubtitle" class="login-subtitle">{{ brandSubtitle }}</p>
           </header>
 
           <div class="login-content" :class="{ 'is-initializing': isFirstRun }">
-            <!-- 初始化管理员表单 -->
+            <!-- Form khởi tạo quản trị viên -->
             <div v-if="isFirstRun" class="login-form login-form--init">
-              <h2>系统初始化，请创建超级管理员</h2>
+              <h2>Khởi tạo hệ thống, vui lòng tạo quản trị viên cấp cao</h2>
               <a-form
                 :model="adminForm"
                 @finish="handleInitialize"
                 layout="vertical"
               >
                 <a-form-item
-                  label="用户ID"
+                  label="ID Người dùng"
                   name="user_id"
                   :rules="[
-                    { required: true, message: '请输入用户ID' },
+                    { required: true, message: 'Vui lòng nhập ID người dùng' },
                     {
                       pattern: /^[a-zA-Z0-9_]+$/,
-                      message: '用户ID只能包含字母、数字和下划线'
+                      message: 'ID người dùng chỉ được chứa chữ cái, số và gạch dưới'
                     },
                     {
                       min: 3,
                       max: 20,
-                      message: '用户ID长度必须在3-20个字符之间'
+                      message: 'Độ dài ID người dùng phải từ 3-20 ký tự'
                     }
                   ]"
                 >
                   <a-input
                     v-model:value="adminForm.user_id"
-                    placeholder="请输入用户ID（3-20个字符）"
+                    placeholder="Nhập ID người dùng (3-20 ký tự)"
                     :maxlength="20"
                   />
                 </a-form-item>
 
                 <a-form-item
-                  label="手机号（可选）"
+                  label="Số điện thoại (Tùy chọn)"
                   name="phone_number"
                   :rules="[
                     {
@@ -88,7 +88,7 @@
                         }
                         const phoneRegex = /^1[3-9]\d{9}$/;
                         if (!phoneRegex.test(value)) {
-                          throw new Error('请输入正确的手机号格式');
+                          throw new Error('Vui lòng nhập đúng định dạng số điện thoại');
                         }
                       }
                     }
@@ -96,24 +96,24 @@
                 >
                   <a-input
                     v-model:value="adminForm.phone_number"
-                    placeholder="可用于登录，可不填写"
+                    placeholder="Có thể dùng để đăng nhập, không bắt buộc"
                     :max-length="11"
                   />
                 </a-form-item>
 
                 <a-form-item
-                  label="密码"
+                  label="Mật khẩu"
                   name="password"
-                  :rules="[{ required: true, message: '请输入密码' }]"
+                  :rules="[{ required: true, message: 'Vui lòng nhập mật khẩu' }]"
                 >
                   <a-input-password v-model:value="adminForm.password" prefix-icon="lock" />
                 </a-form-item>
 
                 <a-form-item
-                  label="确认密码"
+                  label="Xác nhận mật khẩu"
                   name="confirmPassword"
                   :rules="[
-                    { required: true, message: '请确认密码' },
+                    { required: true, message: 'Vui lòng xác nhận mật khẩu' },
                     { validator: validateConfirmPassword }
                   ]"
                 >
@@ -121,12 +121,12 @@
                 </a-form-item>
 
                 <a-form-item>
-                  <a-button type="primary" html-type="submit" :loading="loading" block>创建管理员账户</a-button>
+                  <a-button type="primary" html-type="submit" :loading="loading" block>Tạo tài khoản quản trị viên</a-button>
                 </a-form-item>
               </a-form>
             </div>
 
-            <!-- 登录表单 -->
+            <!-- Form đăng nhập -->
             <div v-else class="login-form">
               <a-form
                 :model="loginForm"
@@ -134,11 +134,11 @@
                 layout="vertical"
               >
                 <a-form-item
-                  label="登录账号"
+                  label="Tài khoản đăng nhập"
                   name="loginId"
-                  :rules="[{ required: true, message: '请输入用户ID或手机号' }]"
+                  :rules="[{ required: true, message: 'Vui lòng nhập ID người dùng hoặc số điện thoại' }]"
                 >
-                  <a-input v-model:value="loginForm.loginId" placeholder="用户ID或手机号">
+                  <a-input v-model:value="loginForm.loginId" placeholder="ID người dùng hoặc số điện thoại">
                     <template #prefix>
                       <user-outlined />
                     </template>
@@ -146,9 +146,9 @@
                 </a-form-item>
 
                 <a-form-item
-                  label="密码"
+                  label="Mật khẩu"
                   name="password"
-                  :rules="[{ required: true, message: '请输入密码' }]"
+                  :rules="[{ required: true, message: 'Vui lòng nhập mật khẩu' }]"
                 >
                   <a-input-password v-model:value="loginForm.password">
                     <template #prefix>
@@ -159,8 +159,8 @@
 
                 <a-form-item>
                   <div class="login-options">
-                    <a-checkbox v-model:checked="rememberMe" @click="showDevMessage">记住我</a-checkbox>
-                    <a class="forgot-password" @click="showDevMessage">忘记密码?</a>
+                    <a-checkbox v-model:checked="rememberMe" @click="showDevMessage">Ghi nhớ tôi</a-checkbox>
+                    <a class="forgot-password" @click="showDevMessage">Quên mật khẩu?</a>
                   </div>
                 </a-form-item>
 
@@ -172,28 +172,28 @@
                     :disabled="isLocked"
                     block
                   >
-                    <span v-if="isLocked">账户已锁定 {{ formatTime(lockRemainingTime) }}</span>
-                    <span v-else>登录</span>
+                    <span v-if="isLocked">Tài khoản đã bị khóa {{ formatTime(lockRemainingTime) }}</span>
+                    <span v-else>Đăng nhập</span>
                   </a-button>
                 </a-form-item>
 
-                <!-- 第三方登录选项 -->
+                <!-- Tùy chọn đăng nhập bên thứ ba -->
                 <div class="third-party-login">
                   <div class="divider">
-                    <span>其他登录方式</span>
+                    <span>Phương thức đăng nhập khác</span>
                   </div>
                   <div class="login-icons">
-                    <a-tooltip title="微信登录">
+                    <a-tooltip title="Đăng nhập WeChat">
                       <a-button shape="circle" class="login-icon" @click="showDevMessage">
                         <template #icon><wechat-outlined /></template>
                       </a-button>
                     </a-tooltip>
-                    <a-tooltip title="企业微信登录">
+                    <a-tooltip title="Đăng nhập WeChat Work">
                       <a-button shape="circle" class="login-icon" @click="showDevMessage">
                         <template #icon><qrcode-outlined /></template>
                       </a-button>
                     </a-tooltip>
-                    <a-tooltip title="飞书登录">
+                    <a-tooltip title="Đăng nhập Feishu">
                       <a-button shape="circle" class="login-icon" @click="showDevMessage">
                         <template #icon><thunderbolt-outlined /></template>
                       </a-button>
@@ -203,17 +203,17 @@
               </a-form>
             </div>
 
-            <!-- 错误提示 -->
+            <!-- Nhắc nhở lỗi -->
             <div v-if="errorMessage" class="error-message">
               {{ errorMessage }}
             </div>
           </div>
 
-          <!-- 页脚 -->
+          <!-- Chân trang -->
           <div class="login-footer">
-            <a href="https://github.com/xerrors" target="_blank">联系我们</a>
-            <a href="https://github.com/xerrors/Yuxi-Know" target="_blank">使用帮助</a>
-            <a href="https://github.com/xerrors/Yuxi-Know/blob/main/LICENSE" target="_blank">隐私政策</a>
+            <a href="https://github.com/xerrors" target="_blank">Liên hệ chúng tôi</a>
+            <a href="https://github.com/xerrors/Yuxi-Know" target="_blank">Trợ giúp sử dụng</a>
+            <a href="https://github.com/xerrors/Yuxi-Know/blob/main/LICENSE" target="_blank">Chính sách quyền riêng tư</a>
           </div>
         </div>
       </div>
@@ -235,7 +235,7 @@ const userStore = useUserStore();
 const infoStore = useInfoStore();
 const agentStore = useAgentStore();
 
-// 品牌展示数据
+// Dữ liệu hiển thị thương hiệu
 const loginBgImage = computed(() => {
   return infoStore.organization?.login_bg || '/login-bg.jpg';
 });
@@ -247,15 +247,15 @@ const brandName = computed(() => {
 const brandSubtitle = computed(() => {
   const rawSubtitle = infoStore.branding?.subtitle ?? '';
   const trimmed = rawSubtitle.trim();
-  return trimmed || '大模型驱动的知识库管理工具';
+  return trimmed || 'Công cụ quản lý kho kiến thức dựa trên mô hình lớn';
 });
 const brandDescription = computed(() => {
   const rawDescription = infoStore.branding?.description ?? '';
   const trimmed = rawDescription.trim();
-  return trimmed || '结合知识库与知识图谱，提供更准确、更全面的回答';
+  return trimmed || 'Kết hợp kho kiến thức và sơ đồ tri thức, cung cấp câu trả lời chính xác và toàn diện hơn';
 });
 
-// 状态
+// Trạng thái
 const isFirstRun = ref(false);
 const loading = ref(false);
 const errorMessage = ref('');
@@ -264,35 +264,35 @@ const serverStatus = ref('loading');
 const serverError = ref('');
 const healthChecking = ref(false);
 
-// 登录锁定相关状态
+// Trạng thái khóa đăng nhập
 const isLocked = ref(false);
 const lockRemainingTime = ref(0);
 const lockCountdown = ref(null);
 
-// 登录表单
+// Form đăng nhập
 const loginForm = reactive({
-  loginId: '', // 支持user_id或phone_number登录
+  loginId: '', // Hỗ trợ đăng nhập bằng user_id hoặc phone_number
   password: ''
 });
 
-// 管理员初始化表单
+// Form khởi tạo quản trị viên
 const adminForm = reactive({
-  user_id: '', // 改为直接输入user_id
+  user_id: '', // Đổi thành nhập trực tiếp user_id
   password: '',
   confirmPassword: '',
-  phone_number: '' // 手机号字段（可选）
+  phone_number: '' // Trường số điện thoại (tùy chọn)
 });
 
-// 开发中功能提示
+// Nhắc nhở tính năng đang phát triển
 const showDevMessage = () => {
-  message.info('该功能正在开发中，敬请期待！');
+  message.info('Tính năng này đang được phát triển, vui lòng chờ đợi!');
 };
 
 const goHome = () => {
   router.push('/');
 };
 
-// 清理倒计时器
+// Xóa bộ đếm ngược
 const clearLockCountdown = () => {
   if (lockCountdown.value) {
     clearInterval(lockCountdown.value);
@@ -300,7 +300,7 @@ const clearLockCountdown = () => {
   }
 };
 
-// 启动锁定倒计时
+// Bắt đầu đếm ngược khóa
 const startLockCountdown = (remainingSeconds) => {
   clearLockCountdown();
   isLocked.value = true;
@@ -316,40 +316,40 @@ const startLockCountdown = (remainingSeconds) => {
   }, 1000);
 };
 
-// 格式化时间显示
+// Định dạng hiển thị thời gian
 const formatTime = (seconds) => {
   if (seconds < 60) {
-    return `${seconds}秒`;
+    return `${seconds} giây`;
   } else if (seconds < 3600) {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
-    return `${minutes}分${remainingSeconds}秒`;
+    return `${minutes} phút ${remainingSeconds} giây`;
   } else if (seconds < 86400) {
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
-    return `${hours}小时${minutes}分钟`;
+    return `${hours} giờ ${minutes} phút`;
   } else {
     const days = Math.floor(seconds / 86400);
     const hours = Math.floor((seconds % 86400) / 3600);
-    return `${days}天${hours}小时`;
+    return `${days} ngày ${hours} giờ`;
   }
 };
 
-// 密码确认验证
+// Xác thực xác nhận mật khẩu
 const validateConfirmPassword = async (rule, value) => {
   if (value === '') {
-    throw new Error('请确认密码');
+    throw new Error('Vui lòng xác nhận mật khẩu');
   }
   if (value !== adminForm.password) {
-    throw new Error('两次输入的密码不一致');
+    throw new Error('Hai lần nhập mật khẩu không khớp');
   }
 };
 
-// 处理登录
+// Xử lý đăng nhập
 const handleLogin = async () => {
-  // 如果当前被锁定，不允许登录
+  // Nếu đang bị khóa, không cho phép đăng nhập
   if (isLocked.value) {
-    message.warning(`账户被锁定，请等待 ${formatTime(lockRemainingTime.value)}`);
+    message.warning(`Tài khoản bị khóa, vui lòng đợi ${formatTime(lockRemainingTime.value)}`);
     return;
   }
 
@@ -363,55 +363,55 @@ const handleLogin = async () => {
       password: loginForm.password
     });
 
-    message.success('登录成功');
+    message.success('Đăng nhập thành công');
 
-    // 获取重定向路径
+    // Lấy đường dẫn chuyển hướng
     const redirectPath = sessionStorage.getItem('redirect') || '/';
-    sessionStorage.removeItem('redirect'); // 清除重定向信息
+    sessionStorage.removeItem('redirect'); // Xóa thông tin chuyển hướng
 
-    // 根据用户角色决定重定向目标
+    // Quyết định mục tiêu chuyển hướng dựa trên vai trò người dùng
     if (redirectPath === '/') {
-      // 如果是管理员，直接跳转到/chat页面
+      // Nếu là quản trị viên, chuyển thẳng đến trang /chat
       if (userStore.isAdmin) {
         router.push('/agent');
         return;
       }
 
-      // 普通用户跳转到默认智能体
+      // Người dùng thường chuyển đến Agent mặc định
       try {
-        // 初始化agentStore并获取智能体信息
+        // Khởi tạo agentStore và lấy thông tin Agent
         await agentStore.initialize();
 
-        // 尝试获取默认智能体
+        // Thử lấy Agent mặc định
         if (agentStore.defaultAgentId) {
-          // 如果存在默认智能体，直接跳转
+          // Nếu tồn tại Agent mặc định, chuyển hướng ngay
           router.push(`/agent/${agentStore.defaultAgentId}`);
           return;
         }
 
-        // 没有默认智能体，获取第一个可用智能体
+        // Không có Agent mặc định, lấy Agent khả dụng đầu tiên
         const agentIds = Object.keys(agentStore.agents);
         if (agentIds.length > 0) {
           router.push(`/agent/${agentIds[0]}`);
           return;
         }
 
-        // 没有可用智能体，回退到首页
+        // Không có Agent khả dụng, quay về trang chủ
         router.push('/');
       } catch (error) {
-        console.error('获取智能体信息失败:', error);
+        console.error('Lấy thông tin Agent thất bại:', error);
         router.push('/');
       }
     } else {
-      // 跳转到其他预设的路径
+      // Chuyển hướng đến đường dẫn đã đặt trước khác
       router.push(redirectPath);
     }
   } catch (error) {
-    console.error('登录失败:', error);
+    console.error('Đăng nhập thất bại:', error);
 
-    // 检查是否是锁定错误（HTTP 423）
+    // Kiểm tra xem có phải lỗi khóa không (HTTP 423)
     if (error.status === 423) {
-      // 尝试从响应头中获取剩余时间
+      // Thử lấy thời gian còn lại từ header phản hồi
       let remainingTime = 0;
       if (error.headers && error.headers.get) {
         const lockRemainingHeader = error.headers.get('X-Lock-Remaining');
@@ -420,7 +420,7 @@ const handleLogin = async () => {
         }
       }
 
-      // 如果没有从头中获取到，尝试从错误消息中解析
+      // Nếu không lấy được từ header, thử phân tích từ thông báo lỗi
       if (remainingTime === 0) {
         const lockTimeMatch = error.message.match(/(\d+)\s*秒/);
         if (lockTimeMatch) {
@@ -430,60 +430,60 @@ const handleLogin = async () => {
 
       if (remainingTime > 0) {
         startLockCountdown(remainingTime);
-        errorMessage.value = `由于多次登录失败，账户已被锁定 ${formatTime(remainingTime)}`;
+        errorMessage.value = `Do đăng nhập thất bại nhiều lần, tài khoản đã bị khóa ${formatTime(remainingTime)}`;
       } else {
-        errorMessage.value = error.message || '账户被锁定，请稍后再试';
+        errorMessage.value = error.message || 'Tài khoản bị khóa, vui lòng thử lại sau';
       }
     } else {
-      errorMessage.value = error.message || '登录失败，请检查用户名和密码';
+      errorMessage.value = error.message || 'Đăng nhập thất bại, vui lòng kiểm tra tên đăng nhập và mật khẩu';
     }
   } finally {
     loading.value = false;
   }
 };
 
-// 处理初始化管理员
+// Xử lý khởi tạo quản trị viên
 const handleInitialize = async () => {
   try {
     loading.value = true;
     errorMessage.value = '';
 
     if (adminForm.password !== adminForm.confirmPassword) {
-      errorMessage.value = '两次输入的密码不一致';
+      errorMessage.value = 'Hai lần nhập mật khẩu không khớp';
       return;
     }
 
     await userStore.initialize({
       user_id: adminForm.user_id,
       password: adminForm.password,
-      phone_number: adminForm.phone_number || null // 空字符串转为null
+      phone_number: adminForm.phone_number || null // Chuỗi rỗng chuyển thành null
     });
 
-    message.success('管理员账户创建成功');
+    message.success('Tạo tài khoản quản trị viên thành công');
     router.push('/');
   } catch (error) {
-    console.error('初始化失败:', error);
-    errorMessage.value = error.message || '初始化失败，请重试';
+    console.error('Khởi tạo thất bại:', error);
+    errorMessage.value = error.message || 'Khởi tạo thất bại, vui lòng thử lại';
   } finally {
     loading.value = false;
   }
 };
 
-// 检查是否是首次运行
+// Kiểm tra xem có phải chạy lần đầu không
 const checkFirstRunStatus = async () => {
   try {
     loading.value = true;
     const isFirst = await userStore.checkFirstRun();
     isFirstRun.value = isFirst;
   } catch (error) {
-    console.error('检查首次运行状态失败:', error);
-    errorMessage.value = '系统出错，请稍后重试';
+    console.error('Kiểm tra trạng thái chạy lần đầu thất bại:', error);
+    errorMessage.value = 'Hệ thống lỗi, vui lòng thử lại sau';
   } finally {
     loading.value = false;
   }
 };
 
-// 检查服务器健康状态
+// Kiểm tra trạng thái sức khỏe máy chủ
 const checkServerHealth = async () => {
   try {
     healthChecking.value = true;
@@ -492,33 +492,33 @@ const checkServerHealth = async () => {
       serverStatus.value = 'ok';
     } else {
       serverStatus.value = 'error';
-      serverError.value = response.message || '服务端状态异常';
+      serverError.value = response.message || 'Trạng thái máy chủ bất thường';
     }
   } catch (error) {
-    console.error('检查服务器健康状态失败:', error);
+    console.error('Kiểm tra trạng thái sức khỏe máy chủ thất bại:', error);
     serverStatus.value = 'error';
-    serverError.value = error.message || '无法连接到服务端，请检查网络连接';
+    serverError.value = error.message || 'Không thể kết nối đến máy chủ, vui lòng kiểm tra kết nối mạng';
   } finally {
     healthChecking.value = false;
   }
 };
 
-// 组件挂载时
+// Khi mount component
 onMounted(async () => {
-  // 如果已登录，跳转到首页
+  // Nếu đã đăng nhập, chuyển đến trang chủ
   if (userStore.isLoggedIn) {
     router.push('/');
     return;
   }
 
-  // 首先检查服务器健康状态
+  // Đầu tiên kiểm tra trạng thái sức khỏe máy chủ
   await checkServerHealth();
 
-  // 检查是否是首次运行
+  // Kiểm tra xem có phải chạy lần đầu không
   await checkFirstRunStatus();
 });
 
-// 组件卸载时清理定时器
+// Dọn dẹp bộ hẹn giờ khi unmount component
 onUnmounted(() => {
   clearLockCountdown();
 });

@@ -15,7 +15,7 @@
             @click="activeTab = 'todos'"
             v-if="hasTodos"
           >
-            任务 ({{ todoCount }})
+            Nhiệm vụ ({{ todoCount }})
           </button>
           <button
             class="tab"
@@ -23,15 +23,15 @@
             @click="activeTab = 'files'"
             v-if="hasFiles"
           >
-            文件 ({{ fileCount }})
+            Tệp ({{ fileCount }})
           </button>
-          <a-button type="text" class="refresh-btn" @click="emitRefresh">刷新</a-button>
+          <a-button type="text" class="refresh-btn" @click="emitRefresh">Làm mới</a-button>
         </div>
         <div class="tab-content">
           <!-- Todo Display -->
           <div v-if="activeTab === 'todos'" class="todo-display">
             <div v-if="!todos.length" class="empty">
-              暂无任务
+              Chưa có nhiệm vụ
             </div>
             <div v-else class="todo-list">
               <div
@@ -50,7 +50,7 @@
           <!-- Files Display -->
           <div v-if="activeTab === 'files'" class="files-display">
             <div v-if="!fileCount" class="empty">
-              暂无文件
+              Chưa có tệp
             </div>
             <div v-else class="file-list">
               <div
@@ -176,7 +176,7 @@ const getFileName = (fileItem) => {
   if (fileItem.path) {
     return fileItem.path.split('/').pop() || fileItem.path;
   }
-  return '未知文件';
+  return 'Tệp không xác định';
 };
 
 const formatDate = (dateString) => {

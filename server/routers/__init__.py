@@ -11,7 +11,7 @@ from server.routers.task_router import tasks
 
 router = APIRouter()
 
-# 注册路由结构
+# Đăng ký cấu trúc router
 router.include_router(system)  # /api/system/*
 router.include_router(auth)  # /api/auth/*
 router.include_router(chat)  # /api/chat/*

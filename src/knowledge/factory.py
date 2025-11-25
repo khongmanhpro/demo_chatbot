@@ -3,23 +3,23 @@ from src.utils import logger
 
 
 class KnowledgeBaseFactory:
-    """知识库工厂类，负责创建不同类型的知识库实例"""
+    """Lớp factory cho knowledge base, chịu trách nhiệm tạo các instance knowledge base khác nhau"""
 
-    # 注册的知识库类型映射 {kb_type: kb_class}
+    # Mapping loại knowledge base đã đăng ký {kb_type: kb_class}
     _kb_types: dict[str, type[KnowledgeBase]] = {}
 
-    # 每种类型的默认配置
+    # Cấu hình mặc định cho mỗi loại
     _default_configs: dict[str, dict] = {}
 
     @classmethod
     def register(cls, kb_type: str, kb_class: type[KnowledgeBase], default_config: dict = None):
         """
-        注册知识库类型
+        Đăng ký loại knowledge base
 
         Args:
-            kb_type: 知识库类型标识
-            kb_class: 知识库类
-            default_config: 默认配置
+            kb_type: Nhận dạng loại knowledge base
+            kb_class: Lớp knowledge base
+            default_config: Cấu hình mặc định
         """
         if not issubclass(kb_class, KnowledgeBase):
             raise ValueError("Knowledge base class must inherit from KnowledgeBase")
@@ -31,18 +31,18 @@ class KnowledgeBaseFactory:
     @classmethod
     def create(cls, kb_type: str, work_dir: str, **kwargs) -> KnowledgeBase:
         """
-        创建知识库实例
+        Tạo instance knowledge base
 
         Args:
-            kb_type: 知识库类型
-            work_dir: 工作目录
-            **kwargs: 其他初始化参数
+            kb_type: Loại knowledge base
+            work_dir: Thư mục làm việc
+            **kwargs: Các tham số khởi tạo khác
 
         Returns:
-            知识库实例
+            Instance knowledge base
 
         Raises:
-            KBNotFoundError: 未知的知识库类型
+            KBNotFoundError: Loại knowledge base không xác định
         """
         if kb_type not in cls._kb_types:
             available_types = list(cls._kb_types.keys())
@@ -50,12 +50,12 @@ class KnowledgeBaseFactory:
 
         kb_class = cls._kb_types[kb_type]
 
-        # 合并默认配置和用户配置
+        # Hợp nhất cấu hình mặc định và cấu hình người dùng
         config = cls._default_configs[kb_type].copy()
         config.update(kwargs)
 
         try:
-            # 创建实例
+            # Tạo instance
             instance = kb_class(work_dir, **config)
             logger.info(f"Created {kb_type} knowledge base instance at {work_dir}")
             return instance
@@ -66,10 +66,10 @@ class KnowledgeBaseFactory:
     @classmethod
     def get_available_types(cls) -> dict[str, dict]:
         """
-        获取所有可用的知识库类型
+        Lấy tất cả các loại knowledge base khả dụng
 
         Returns:
-            知识库类型信息字典
+            Dictionary thông tin loại knowledge base
         """
         result = {}
         for kb_type, kb_class in cls._kb_types.items():
@@ -83,25 +83,25 @@ class KnowledgeBaseFactory:
     @classmethod
     def is_type_supported(cls, kb_type: str) -> bool:
         """
-        检查是否支持指定的知识库类型
+        Kiểm tra xem có hỗ trợ loại knowledge base được chỉ định không
 
         Args:
-            kb_type: 知识库类型
+            kb_type: Loại knowledge base
 
         Returns:
-            是否支持
+            Có hỗ trợ hay không
         """
         return kb_type in cls._kb_types
 
     @classmethod
     def get_default_config(cls, kb_type: str) -> dict:
         """
-        获取指定类型的默认配置
+        Lấy cấu hình mặc định của loại được chỉ định
 
         Args:
-            kb_type: 知识库类型
+            kb_type: Loại knowledge base
 
         Returns:
-            默认配置字典
+            Dictionary cấu hình mặc định
         """
         return cls._default_configs.get(kb_type, {}).copy()

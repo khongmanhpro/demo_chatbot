@@ -49,7 +49,7 @@ async def _write_upload_to_disk(upload: UploadFile, dest: Path) -> int:
                 break
             written += len(chunk)
             if written > MAX_ATTACHMENT_SIZE_BYTES:
-                raise ValueError("附件过大，当前仅支持 5 MB 以内的文件")
+                raise ValueError("Tệp đính kèm quá lớn, hiện chỉ hỗ trợ file dưới 5 MB")
             await buffer.write(chunk)
 
     return written
@@ -60,21 +60,21 @@ def _truncate_markdown(markdown: str) -> tuple[str, bool]:
         return markdown, False
 
     truncated_content = markdown[: MAX_ATTACHMENT_MARKDOWN_CHARS - 100].rstrip()
-    truncated_content = f"{truncated_content}\n\n[内容已截断，超出 {MAX_ATTACHMENT_MARKDOWN_CHARS} 字符限制]"
+    truncated_content = f"{truncated_content}\n\n[Nội dung đã bị cắt, vượt quá giới hạn {MAX_ATTACHMENT_MARKDOWN_CHARS} ký tự]"
     return truncated_content, True
 
 
 async def convert_upload_to_markdown(upload: UploadFile) -> ConversionResult:
     """Persist an UploadFile temporarily, convert it to markdown, and clean up."""
     if not upload.filename:
-        raise ValueError("无法识别的文件名")
+        raise ValueError("Không thể nhận dạng tên file")
 
     file_name = Path(upload.filename).name
     suffix = Path(file_name).suffix.lower()
 
     if suffix not in ATTACHMENT_ALLOWED_EXTENSIONS:
         allowed = ", ".join(ATTACHMENT_ALLOWED_EXTENSIONS)
-        raise ValueError(f"不支持的文件类型: {suffix or '未知'}，当前仅支持 {allowed}")
+        raise ValueError(f"Loại file không được hỗ trợ: {suffix or 'không xác định'}，hiện chỉ hỗ trợ {allowed}")
 
     temp_dir = _ensure_workdir()
     temp_path = temp_dir / f"{uuid.uuid4().hex}{suffix}"

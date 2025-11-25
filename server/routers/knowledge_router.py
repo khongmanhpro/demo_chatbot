@@ -22,19 +22,19 @@ from src.utils import hashstr, logger
 knowledge = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
 # =============================================================================
-# === 数据库管理分组 ===
+# === Nhóm quản lý database ===
 # =============================================================================
 
 
 @knowledge.get("/databases")
 async def get_databases(current_user: User = Depends(get_admin_user)):
-    """获取所有知识库"""
+    """Lấy tất cả knowledge base"""
     try:
         database = knowledge_base.get_databases()
         return database
     except Exception as e:
-        logger.error(f"获取数据库列表失败 {e}, {traceback.format_exc()}")
-        return {"message": f"获取数据库列表失败 {e}", "databases": []}
+        logger.error(f"Lỗi khi lấy danh sách database {e}, {traceback.format_exc()}")
+        return {"message": f"Lỗi khi lấy danh sách database {e}", "databases": []}
 
 
 @knowledge.post("/databases")
@@ -47,7 +47,7 @@ async def create_database(
     llm_info: dict = Body(None),
     current_user: User = Depends(get_admin_user),
 ):
-    """创建知识库"""
+    """Tạo knowledge base"""
     logger.debug(
         f"Create database {database_name} with kb_type {kb_type}, "
         f"additional_params {additional_params}, llm_info {llm_info}"
@@ -108,20 +108,20 @@ async def create_database(
             database_name, description, kb_type=kb_type, embed_info=embed_info, llm_info=llm_info, **additional_params
         )
 
-        # 需要重新加载所有智能体，因为工具刷新了
+        # Cần tải lại tất cả agent vì công cụ đã được làm mới
         from src.agents import agent_manager
 
         await agent_manager.reload_all()
 
         return database_info
     except Exception as e:
-        logger.error(f"创建数据库失败 {e}, {traceback.format_exc()}")
-        return {"message": f"创建数据库失败 {e}", "status": "failed"}
+        logger.error(f"Lỗi khi tạo database {e}, {traceback.format_exc()}")
+        return {"message": f"Lỗi khi tạo database {e}", "status": "failed"}
 
 
 @knowledge.get("/databases/{db_id}")
 async def get_database_info(db_id: str, current_user: User = Depends(get_admin_user)):
-    """获取知识库详细信息"""
+    """Lấy thông tin chi tiết knowledge base"""
     database = knowledge_base.get_database_info(db_id)
     if database is None:
         raise HTTPException(status_code=404, detail="Database not found")
@@ -136,42 +136,42 @@ async def update_database_info(
     llm_info: dict = Body(None),
     current_user: User = Depends(get_admin_user),
 ):
-    """更新知识库信息"""
+    """Cập nhật thông tin knowledge base"""
     logger.debug(f"Update database {db_id} info: {name}, {description}, llm_info: {llm_info}")
     try:
         database = await knowledge_base.update_database(db_id, name, description, llm_info)
-        return {"message": "更新成功", "database": database}
+        return {"message": "Cập nhật thành công", "database": database}
     except Exception as e:
-        logger.error(f"更新数据库失败 {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=400, detail=f"更新数据库失败: {e}")
+        logger.error(f"Lỗi khi cập nhật database {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=400, detail=f"Lỗi khi cập nhật database: {e}")
 
 
 @knowledge.delete("/databases/{db_id}")
 async def delete_database(db_id: str, current_user: User = Depends(get_admin_user)):
-    """删除知识库"""
+    """Xóa knowledge base"""
     logger.debug(f"Delete database {db_id}")
     try:
         await knowledge_base.delete_database(db_id)
 
-        # 需要重新加载所有智能体，因为工具刷新了
+        # Cần tải lại tất cả agent vì công cụ đã được làm mới
         from src.agents import agent_manager
 
         await agent_manager.reload_all()
 
-        return {"message": "删除成功"}
+        return {"message": "Xóa thành công"}
     except Exception as e:
-        logger.error(f"删除数据库失败 {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=400, detail=f"删除数据库失败: {e}")
+        logger.error(f"Lỗi khi xóa database {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=400, detail=f"Lỗi khi xóa database: {e}")
 
 
 @knowledge.get("/databases/{db_id}/export")
 async def export_database(
     db_id: str,
     format: str = Query("csv", enum=["csv", "xlsx", "md", "txt"]),
-    include_vectors: bool = Query(False, description="是否在导出中包含向量数据"),
+    include_vectors: bool = Query(False, description="Có bao gồm dữ liệu vector trong export không"),
     current_user: User = Depends(get_admin_user),
 ):
-    """导出知识库数据"""
+    """Export dữ liệu knowledge base"""
     logger.debug(f"Exporting database {db_id} with format {format}")
     try:
         file_path = await knowledge_base.export_data(db_id, format=format, include_vectors=include_vectors)
@@ -192,12 +192,12 @@ async def export_database(
         logger.warning(f"A disabled feature was accessed: {e}")
         raise HTTPException(status_code=501, detail=str(e))
     except Exception as e:
-        logger.error(f"导出数据库失败 {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"导出数据库失败: {e}")
+        logger.error(f"Lỗi khi export database {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lỗi khi export database: {e}")
 
 
 # =============================================================================
-# === 文档管理分组 ===
+# === Nhóm quản lý tài liệu ===
 # =============================================================================
 
 
@@ -205,12 +205,12 @@ async def export_database(
 async def add_documents(
     db_id: str, items: list[str] = Body(...), params: dict = Body(...), current_user: User = Depends(get_admin_user)
 ):
-    """添加文档到知识库"""
+    """Thêm tài liệu vào knowledge base"""
     logger.debug(f"Add documents for db_id {db_id}: {items} {params=}")
 
     content_type = params.get("content_type", "file")
 
-    # 安全检查：验证文件路径
+    # Kiểm tra an toàn: Xác thực đường dẫn file
     if content_type == "file":
         from src.knowledge.utils.kb_utils import validate_file_path
 
@@ -221,20 +221,20 @@ async def add_documents(
                 raise HTTPException(status_code=403, detail=str(e))
 
     async def run_ingest(context: TaskContext):
-        await context.set_message("任务初始化")
-        await context.set_progress(5.0, "准备处理文档")
+        await context.set_message("Khởi tạo task")
+        await context.set_progress(5.0, "Chuẩn bị xử lý tài liệu")
 
         total = len(items)
         processed_items = []
 
         try:
-            # 逐个处理文档并更新进度
+            # Xử lý từng tài liệu và cập nhật tiến độ
             for idx, item in enumerate(items, 1):
                 await context.raise_if_cancelled()
 
-                # 更新进度
+                # Cập nhật tiến độ
                 progress = 5.0 + (idx / total) * 90.0  # 5% ~ 95%
-                await context.set_progress(progress, f"正在处理第 {idx}/{total} 个文档")
+                await context.set_progress(progress, f"Đang xử lý tài liệu {idx}/{total}")
 
                 try:
                     result = await knowledge_base.add_content(db_id, [item], params=params)
@@ -242,7 +242,7 @@ async def add_documents(
                 except Exception as doc_error:
                     logger.error(f"Document processing failed for {item}: {doc_error}")
                     error_type = "timeout" if isinstance(doc_error, TimeoutError) else "processing_error"
-                    error_msg = "处理超时" if isinstance(doc_error, TimeoutError) else "处理失败"
+                    error_msg = "Xử lý quá thời gian" if isinstance(doc_error, TimeoutError) else "Xử lý thất bại"
                     processed_items.append(
                         {
                             "item": item,
@@ -253,25 +253,25 @@ async def add_documents(
                     )
 
         except asyncio.CancelledError:
-            await context.set_progress(100.0, "任务已取消")
+            await context.set_progress(100.0, "Task đã bị hủy")
             raise
         except Exception as task_error:
-            # 处理整体任务的其他异常（如内存不足、网络错误等）
+            # Xử lý các exception khác của task tổng thể (như thiếu bộ nhớ, lỗi mạng, v.v.)
             logger.exception(f"Task processing failed: {task_error}")
-            await context.set_progress(100.0, f"任务处理失败: {str(task_error)}")
-            # 将所有未处理的文档标记为失败
+            await context.set_progress(100.0, f"Xử lý task thất bại: {str(task_error)}")
+            # Đánh dấu tất cả các tài liệu chưa xử lý là thất bại
             for item in items[len(processed_items) :]:
                 processed_items.append(
                     {
                         "item": item,
                         "status": "failed",
-                        "error": f"任务失败: {str(task_error)}",
+                        "error": f"Task thất bại: {str(task_error)}",
                         "error_type": "task_failed",
                     }
                 )
             raise
 
-        item_type = "URL" if content_type == "url" else "文件"
+        item_type = "URL" if content_type == "url" else "File"
         failed_count = len([_p for _p in processed_items if _p.get("status") == "failed"])
         summary = {
             "db_id": db_id,
@@ -279,14 +279,14 @@ async def add_documents(
             "submitted": len(processed_items),
             "failed": failed_count,
         }
-        message = f"{item_type}处理完成，失败 {failed_count} 个" if failed_count else f"{item_type}处理完成"
+        message = f"{item_type} xử lý hoàn tất, thất bại {failed_count} cái" if failed_count else f"{item_type} xử lý hoàn tất"
         await context.set_result(summary | {"items": processed_items})
         await context.set_progress(100.0, message)
         return summary | {"items": processed_items}
 
     try:
         task = await tasker.enqueue(
-            name=f"知识库文档处理({db_id})",
+            name=f"Xử lý tài liệu knowledge base({db_id})",
             task_type="knowledge_ingest",
             payload={
                 "db_id": db_id,
@@ -297,7 +297,7 @@ async def add_documents(
             coroutine=run_ingest,
         )
         return {
-            "message": "任务已提交，请在任务中心查看进度",
+            "message": "Task đã được gửi, vui lòng xem tiến độ trong task center",
             "status": "queued",
             "task_id": task.id,
         }
@@ -308,7 +308,7 @@ async def add_documents(
 
 @knowledge.get("/databases/{db_id}/documents/{doc_id}")
 async def get_document_info(db_id: str, doc_id: str, current_user: User = Depends(get_admin_user)):
-    """获取文档详细信息（包含基本信息和内容信息）"""
+    """Lấy thông tin chi tiết tài liệu (bao gồm thông tin cơ bản và thông tin nội dung)"""
     logger.debug(f"GET document {doc_id} info in {db_id}")
 
     try:
@@ -321,7 +321,7 @@ async def get_document_info(db_id: str, doc_id: str, current_user: User = Depend
 
 @knowledge.get("/databases/{db_id}/documents/{doc_id}/basic")
 async def get_document_basic_info(db_id: str, doc_id: str, current_user: User = Depends(get_admin_user)):
-    """获取文档基本信息（仅元数据）"""
+    """Lấy thông tin cơ bản tài liệu (chỉ metadata)"""
     logger.debug(f"GET document {doc_id} basic info in {db_id}")
 
     try:
@@ -334,7 +334,7 @@ async def get_document_basic_info(db_id: str, doc_id: str, current_user: User = 
 
 @knowledge.get("/databases/{db_id}/documents/{doc_id}/content")
 async def get_document_content(db_id: str, doc_id: str, current_user: User = Depends(get_admin_user)):
-    """获取文档内容信息（chunks和lines）"""
+    """Lấy thông tin nội dung tài liệu (chunks và lines)"""
     logger.debug(f"GET document {doc_id} content in {db_id}")
 
     try:
@@ -347,40 +347,40 @@ async def get_document_content(db_id: str, doc_id: str, current_user: User = Dep
 
 @knowledge.delete("/databases/{db_id}/documents/{doc_id}")
 async def delete_document(db_id: str, doc_id: str, current_user: User = Depends(get_admin_user)):
-    """删除文档"""
+    """Xóa tài liệu"""
     logger.debug(f"DELETE document {doc_id} info in {db_id}")
     try:
         await knowledge_base.delete_file(db_id, doc_id)
-        return {"message": "删除成功"}
+        return {"message": "Xóa thành công"}
     except Exception as e:
-        logger.error(f"删除文档失败 {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=400, detail=f"删除文档失败: {e}")
+        logger.error(f"Lỗi khi xóa tài liệu {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=400, detail=f"Lỗi khi xóa tài liệu: {e}")
 
 
 @knowledge.post("/databases/{db_id}/documents/rechunks")
 async def rechunks_documents(
     db_id: str, file_ids: list[str] = Body(...), params: dict = Body(...), current_user: User = Depends(get_admin_user)
 ):
-    """重新分块文档"""
+    """Chia lại khối tài liệu"""
     logger.debug(f"Rechunks documents for db_id {db_id}: {file_ids} {params=}")
 
     async def run_rechunks(context: TaskContext):
-        await context.set_message("任务初始化")
-        await context.set_progress(5.0, "准备重新分块文档")
+        await context.set_message("Khởi tạo task")
+        await context.set_progress(5.0, "Chuẩn bị chia lại khối tài liệu")
 
         total = len(file_ids)
         processed_items = []
 
         try:
-            # 逐个处理文档并更新进度
+            # Xử lý từng document và cập nhật tiến độ
             for idx, file_id in enumerate(file_ids, 1):
                 await context.raise_if_cancelled()
 
-                # 更新进度
+                # Cập nhật tiến độ
                 progress = 5.0 + (idx / total) * 90.0  # 5% ~ 95%
-                await context.set_progress(progress, f"正在重新分块第 {idx}/{total} 个文档")
+                await context.set_progress(progress, f"Đang chia lại khối document {idx}/{total}")
 
-                # 获取文档元数据中的处理参数
+                # Lấy tham số xử lý từ metadata của document
                 metadata_params = None
                 try:
                     file_info = await knowledge_base.get_file_basic_info(db_id, file_id)
@@ -388,20 +388,20 @@ async def rechunks_documents(
                 except Exception as meta_error:
                     logger.warning(f"Failed to get metadata for file {file_id}: {meta_error}")
 
-                # 合并参数：优先使用请求参数，缺失时使用元数据参数
+                # Gộp tham số: ưu tiên tham số từ request, thiếu thì dùng tham số từ metadata
                 merged_params = merge_processing_params(metadata_params, params)
 
-                # 处理单个文档
+                # Xử lý từng document
                 try:
                     result = await knowledge_base.update_content(db_id, [file_id], params=merged_params)
                     processed_items.extend(result)
                 except Exception as doc_error:
-                    # 处理单个文档处理的所有异常（包括超时）
+                    # Xử lý tất cả exception khi xử lý từng document (bao gồm timeout)
                     logger.error(f"Document rechunking failed for {file_id}: {doc_error}")
 
-                    # 判断是否是超时异常
+                    # Kiểm tra xem có phải exception timeout không
                     error_type = "timeout" if isinstance(doc_error, TimeoutError) else "processing_error"
-                    error_msg = "处理超时" if isinstance(doc_error, TimeoutError) else "处理失败"
+                    error_msg = "Xử lý timeout" if isinstance(doc_error, TimeoutError) else "Xử lý thất bại"
 
                     processed_items.append(
                         {
@@ -413,19 +413,19 @@ async def rechunks_documents(
                     )
 
         except asyncio.CancelledError:
-            await context.set_progress(100.0, "任务已取消")
+            await context.set_progress(100.0, "Task đã bị hủy")
             raise
         except Exception as task_error:
-            # 处理整体任务的其他异常（如内存不足、网络错误等）
+            # Xử lý các exception khác của toàn bộ task (như thiếu bộ nhớ, lỗi mạng, v.v.)
             logger.exception(f"Task rechunking failed: {task_error}")
-            await context.set_progress(100.0, f"任务处理失败: {str(task_error)}")
-            # 将所有未处理的文档标记为失败
+            await context.set_progress(100.0, f"Xử lý task thất bại: {str(task_error)}")
+            # Đánh dấu tất cả các document chưa xử lý là thất bại
             for file_id in file_ids[len(processed_items) :]:
                 processed_items.append(
                     {
                         "file_id": file_id,
                         "status": "failed",
-                        "error": f"任务失败: {str(task_error)}",
+                        "error": f"Task thất bại: {str(task_error)}",
                         "error_type": "task_failed",
                     }
                 )
@@ -437,14 +437,14 @@ async def rechunks_documents(
             "submitted": len(processed_items),
             "failed": failed_count,
         }
-        message = f"文档重新分块完成，失败 {failed_count} 个" if failed_count else "文档重新分块完成"
+        message = f"Chia lại khối document hoàn tất, thất bại {failed_count} file" if failed_count else "Chia lại khối document hoàn tất"
         await context.set_result(summary | {"items": processed_items})
         await context.set_progress(100.0, message)
         return summary | {"items": processed_items}
 
     try:
         task = await tasker.enqueue(
-            name=f"文档重新分块({db_id})",
+            name=f"Chia lại khối document({db_id})",
             task_type="knowledge_rechunks",
             payload={
                 "db_id": db_id,
@@ -454,7 +454,7 @@ async def rechunks_documents(
             coroutine=run_rechunks,
         )
         return {
-            "message": "任务已提交，请在任务中心查看进度",
+            "message": "Task đã được gửi, vui lòng xem tiến độ trong task center",
             "status": "queued",
             "task_id": task.id,
         }
@@ -465,7 +465,7 @@ async def rechunks_documents(
 
 @knowledge.get("/databases/{db_id}/documents/{doc_id}/download")
 async def download_document(db_id: str, doc_id: str, request: Request, current_user: User = Depends(get_admin_user)):
-    """下载原始文件"""
+    """Tải file gốc"""
     logger.debug(f"Download document {doc_id} from {db_id}")
     try:
         file_info = await knowledge_base.get_file_basic_info(db_id, doc_id)
@@ -476,7 +476,7 @@ async def download_document(db_id: str, doc_id: str, request: Request, current_u
         if not file_path:
             raise HTTPException(status_code=404, detail="File path not found in metadata")
 
-        # 安全检查：验证文件路径
+        # Kiểm tra an toàn: xác thực đường dẫn file
         from src.knowledge.utils.kb_utils import validate_file_path
 
         try:
@@ -487,17 +487,17 @@ async def download_document(db_id: str, doc_id: str, request: Request, current_u
         if not os.path.exists(normalized_path):
             raise HTTPException(status_code=404, detail=f"File not found on disk: {file_info=}")
 
-        # 获取文件扩展名和MIME类型，解码URL编码的文件名
+        # Lấy extension file và MIME type, decode tên file được URL encode
         filename = file_info.get("meta", {}).get("filename", "file")
         logger.debug(f"Original filename from database: {filename}")
 
-        # 解码URL编码的文件名（如果有的话）
+        # Decode tên file được URL encode (nếu có)
         try:
             decoded_filename = unquote(filename, encoding="utf-8")
             logger.debug(f"Decoded filename: {decoded_filename}")
         except Exception as e:
             logger.debug(f"Failed to decode filename {filename}: {e}")
-            decoded_filename = filename  # 如果解码失败，使用原文件名
+            decoded_filename = filename  # Nếu decode thất bại, sử dụng tên file gốc
 
         _, ext = os.path.splitext(decoded_filename)
 
@@ -538,18 +538,18 @@ async def download_document(db_id: str, doc_id: str, request: Request, current_u
         }
         media_type = media_types.get(ext.lower(), "application/octet-stream")
 
-        # 创建自定义FileResponse，避免文件名编码问题
+        # Tạo FileResponse tùy chỉnh, tránh vấn đề encoding tên file
         response = StarletteFileResponse(path=normalized_path, media_type=media_type)
 
-        # 正确处理中文文件名的HTTP头部设置
-        # HTTP头部只能包含ASCII字符，所以需要对中文文件名进行编码
+        # Xử lý đúng HTTP header cho tên file tiếng Việt/Trung
+        # HTTP header chỉ có thể chứa ký tự ASCII, nên cần encode tên file tiếng Việt/Trung
         try:
-            # 尝试使用ASCII编码（适用于英文文件名）
+            # Thử sử dụng ASCII encoding (phù hợp với tên file tiếng Anh)
             decoded_filename.encode("ascii")
-            # 如果成功，直接使用简单格式
+            # Nếu thành công, sử dụng trực tiếp định dạng đơn giản
             response.headers["Content-Disposition"] = f'attachment; filename="{decoded_filename}"'
         except UnicodeEncodeError:
-            # 如果包含非ASCII字符（如中文），使用RFC 2231格式
+            # Nếu chứa ký tự non-ASCII (như tiếng Việt/Trung), sử dụng định dạng RFC 2231
             encoded_filename = quote(decoded_filename.encode("utf-8"))
             response.headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{encoded_filename}"
 
@@ -557,12 +557,12 @@ async def download_document(db_id: str, doc_id: str, request: Request, current_u
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"下载文件失败: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"下载失败: {e}")
+        logger.error(f"Download file thất bại: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Download thất bại: {e}")
 
 
 # =============================================================================
-# === 查询分组 ===
+# === Nhóm query ===
 # =============================================================================
 
 
@@ -570,35 +570,35 @@ async def download_document(db_id: str, doc_id: str, request: Request, current_u
 async def query_knowledge_base(
     db_id: str, query: str = Body(...), meta: dict = Body(...), current_user: User = Depends(get_admin_user)
 ):
-    """查询知识库"""
+    """Query knowledge base"""
     logger.debug(f"Query knowledge base {db_id}: {query}")
     try:
         result = await knowledge_base.aquery(query, db_id=db_id, **meta)
         return {"result": result, "status": "success"}
     except Exception as e:
-        logger.error(f"知识库查询失败 {e}, {traceback.format_exc()}")
-        return {"message": f"知识库查询失败: {e}", "status": "failed"}
+        logger.error(f"Query knowledge base thất bại {e}, {traceback.format_exc()}")
+        return {"message": f"Query knowledge base thất bại: {e}", "status": "failed"}
 
 
 @knowledge.post("/databases/{db_id}/query-test")
 async def query_test(
     db_id: str, query: str = Body(...), meta: dict = Body(...), current_user: User = Depends(get_admin_user)
 ):
-    """测试查询知识库"""
+    """Test query knowledge base"""
     logger.debug(f"Query test in {db_id}: {query}")
     try:
         result = await knowledge_base.aquery(query, db_id=db_id, **meta)
         return result
     except Exception as e:
-        logger.error(f"测试查询失败 {e}, {traceback.format_exc()}")
-        return {"message": f"测试查询失败: {e}", "status": "failed"}
+        logger.error(f"Test query thất bại {e}, {traceback.format_exc()}")
+        return {"message": f"Test query thất bại: {e}", "status": "failed"}
 
 
 @knowledge.get("/databases/{db_id}/query-params")
 async def get_knowledge_base_query_params(db_id: str, current_user: User = Depends(get_admin_user)):
-    """获取知识库类型特定的查询参数"""
+    """Lấy query params cụ thể theo loại knowledge base"""
     try:
-        # 获取数据库信息
+        # Lấy thông tin database
         db_info = knowledge_base.get_database_info(db_id)
         if not db_info:
             raise HTTPException(status_code=404, detail="Database not found")
@@ -608,37 +608,37 @@ async def get_knowledge_base_query_params(db_id: str, current_user: User = Depen
         reranker_config = metadata.get("reranker_config", {}) or {}
         reranker_enabled = bool(reranker_config.get("enabled", False))
 
-        # 根据知识库类型返回不同的查询参数
+        # Trả về query params khác nhau tùy theo loại knowledge base
         if kb_type == "lightrag":
             params = {
                 "type": "lightrag",
                 "options": [
                     {
                         "key": "mode",
-                        "label": "检索模式",
+                        "label": "Chế độ retrieval",
                         "type": "select",
                         "default": "mix",
                         "options": [
-                            {"value": "local", "label": "Local", "description": "上下文相关信息"},
-                            {"value": "global", "label": "Global", "description": "全局知识"},
-                            {"value": "hybrid", "label": "Hybrid", "description": "本地和全局混合"},
-                            {"value": "naive", "label": "Naive", "description": "基本搜索"},
-                            {"value": "mix", "label": "Mix", "description": "知识图谱和向量检索混合"},
+                            {"value": "local", "label": "Local", "description": "Thông tin liên quan đến context"},
+                            {"value": "global", "label": "Global", "description": "Kiến thức toàn cục"},
+                            {"value": "hybrid", "label": "Hybrid", "description": "Kết hợp local và global"},
+                            {"value": "naive", "label": "Naive", "description": "Tìm kiếm cơ bản"},
+                            {"value": "mix", "label": "Mix", "description": "Kết hợp knowledge graph và vector retrieval"},
                         ],
                     },
                     {
                         "key": "only_need_context",
-                        "label": "只使用上下文",
+                        "label": "Chỉ sử dụng context",
                         "type": "boolean",
                         "default": True,
-                        "description": "只返回上下文，不生成回答",
+                        "description": "Chỉ trả về context, không tạo câu trả lời",
                     },
                     {
                         "key": "only_need_prompt",
-                        "label": "只使用提示",
+                        "label": "Chỉ sử dụng prompt",
                         "type": "boolean",
                         "default": False,
-                        "description": "只返回提示，不进行检索",
+                        "description": "Chỉ trả về prompt, không thực hiện retrieval",
                     },
                     {
                         "key": "top_k",
@@ -647,7 +647,7 @@ async def get_knowledge_base_query_params(db_id: str, current_user: User = Depen
                         "default": 10,
                         "min": 1,
                         "max": 100,
-                        "description": "返回的最大结果数量",
+                        "description": "Số lượng kết quả tối đa trả về",
                     },
                 ],
             }
@@ -661,40 +661,40 @@ async def get_knowledge_base_query_params(db_id: str, current_user: User = Depen
                     "default": top_k_default,
                     "min": 1,
                     "max": 100,
-                    "description": "返回的最大结果数量",
+                    "description": "Số lượng kết quả tối đa trả về",
                 },
                 {
                     "key": "similarity_threshold",
-                    "label": "相似度阈值",
+                    "label": "Ngưỡng similarity",
                     "type": "number",
                     "default": 0.0,
                     "min": 0.0,
                     "max": 1.0,
                     "step": 0.1,
-                    "description": "过滤相似度低于此值的结果",
+                    "description": "Lọc các kết quả có similarity thấp hơn giá trị này",
                 },
                 {
                     "key": "include_distances",
-                    "label": "显示相似度",
+                    "label": "Hiển thị similarity",
                     "type": "boolean",
                     "default": True,
-                    "description": "在结果中显示相似度分数",
+                    "description": "Hiển thị điểm similarity trong kết quả",
                 },
                 {
                     "key": "use_reranker",
-                    "label": "启用重排序",
+                    "label": "Bật reranker",
                     "type": "boolean",
                     "default": reranker_enabled,
-                    "description": "是否使用精排模型对检索结果进行重排序",
+                    "description": "Có sử dụng reranker model để sắp xếp lại kết quả retrieval không",
                 },
                 {
                     "key": "recall_top_k",
-                    "label": "召回数量",
+                    "label": "Số lượng recall",
                     "type": "number",
                     "default": reranker_config.get("recall_top_k", 50),
                     "min": 10,
                     "max": 200,
-                    "description": "启用重排序时向量检索的候选数量",
+                    "description": "Số lượng candidate từ vector retrieval khi bật reranker",
                 },
             ]
 
@@ -702,13 +702,13 @@ async def get_knowledge_base_query_params(db_id: str, current_user: User = Depen
                 params_list.append(
                     {
                         "key": "reranker_model",
-                        "label": "重排序模型",
+                        "label": "Reranker model",
                         "type": "select",
                         "default": reranker_config.get("model", ""),
                         "options": [
                             {"label": info.name, "value": model_id} for model_id, info in config.reranker_names.items()
                         ],
-                        "description": "覆盖默认配置，选择用于本次查询的重排序模型",
+                        "description": "Ghi đè cấu hình mặc định, chọn reranker model cho query này",
                     }
                 )
 
@@ -723,52 +723,52 @@ async def get_knowledge_base_query_params(db_id: str, current_user: User = Depen
                     "default": top_k_default,
                     "min": 1,
                     "max": 100,
-                    "description": "返回的最大结果数量",
+                    "description": "Số lượng kết quả tối đa trả về",
                 },
                 {
                     "key": "similarity_threshold",
-                    "label": "相似度阈值",
+                    "label": "Ngưỡng similarity",
                     "type": "number",
                     "default": 0.0,
                     "min": 0.0,
                     "max": 1.0,
                     "step": 0.1,
-                    "description": "过滤相似度低于此值的结果",
+                    "description": "Lọc các kết quả có similarity thấp hơn giá trị này",
                 },
                 {
                     "key": "include_distances",
-                    "label": "显示相似度",
+                    "label": "Hiển thị similarity",
                     "type": "boolean",
                     "default": True,
-                    "description": "在结果中显示相似度分数",
+                    "description": "Hiển thị điểm similarity trong kết quả",
                 },
                 {
                     "key": "metric_type",
-                    "label": "距离度量类型",
+                    "label": "Loại distance metric",
                     "type": "select",
                     "default": "COSINE",
                     "options": [
-                        {"value": "COSINE", "label": "余弦相似度", "description": "适合文本语义相似度"},
-                        {"value": "L2", "label": "欧几里得距离", "description": "适合数值型数据"},
-                        {"value": "IP", "label": "内积", "description": "适合标准化向量"},
+                        {"value": "COSINE", "label": "Cosine similarity", "description": "Phù hợp với semantic similarity của text"},
+                        {"value": "L2", "label": "Euclidean distance", "description": "Phù hợp với dữ liệu số"},
+                        {"value": "IP", "label": "Inner product", "description": "Phù hợp với vector đã chuẩn hóa"},
                     ],
-                    "description": "向量相似度计算方法",
+                    "description": "Phương pháp tính vector similarity",
                 },
                 {
                     "key": "use_reranker",
-                    "label": "启用重排序",
+                    "label": "Bật reranker",
                     "type": "boolean",
                     "default": reranker_enabled,
-                    "description": "是否使用精排模型对检索结果进行重排序",
+                    "description": "Có sử dụng reranker model để sắp xếp lại kết quả retrieval không",
                 },
                 {
                     "key": "recall_top_k",
-                    "label": "召回数量",
+                    "label": "Số lượng recall",
                     "type": "number",
                     "default": reranker_config.get("recall_top_k", 50),
                     "min": 10,
                     "max": 200,
-                    "description": "启用重排序时向量检索的候选数量",
+                    "description": "Số lượng candidate từ vector retrieval khi bật reranker",
                 },
             ]
 
@@ -776,19 +776,19 @@ async def get_knowledge_base_query_params(db_id: str, current_user: User = Depen
                 params_list.append(
                     {
                         "key": "reranker_model",
-                        "label": "重排序模型",
+                        "label": "Reranker model",
                         "type": "select",
                         "default": reranker_config.get("model", ""),
                         "options": [
                             {"label": info.name, "value": model_id} for model_id, info in config.reranker_names.items()
                         ],
-                        "description": "覆盖默认配置，选择用于本次查询的重排序模型",
+                        "description": "Ghi đè cấu hình mặc định, chọn reranker model cho query này",
                     }
                 )
 
             params = {"type": "milvus", "options": params_list}
         else:
-            # 未知类型，返回基本参数
+            # Loại không xác định, trả về params cơ bản
             params = {
                 "type": "unknown",
                 "options": [
@@ -799,7 +799,7 @@ async def get_knowledge_base_query_params(db_id: str, current_user: User = Depen
                         "default": 10,
                         "min": 1,
                         "max": 100,
-                        "description": "返回的最大结果数量",
+                        "description": "Số lượng kết quả tối đa trả về",
                     }
                 ],
             }
@@ -807,34 +807,34 @@ async def get_knowledge_base_query_params(db_id: str, current_user: User = Depen
         return {"params": params, "message": "success"}
 
     except Exception as e:
-        logger.error(f"获取知识库查询参数失败 {e}, {traceback.format_exc()}")
-        return {"message": f"获取知识库查询参数失败 {e}", "params": {}}
+        logger.error(f"Lấy query params của knowledge base thất bại {e}, {traceback.format_exc()}")
+        return {"message": f"Lấy query params của knowledge base thất bại {e}", "params": {}}
 
 
 # =============================================================================
-# === AI生成示例问题 ===
+# === AI tạo câu hỏi mẫu ===
 # =============================================================================
 
 
-SAMPLE_QUESTIONS_SYSTEM_PROMPT = """你是一个专业的知识库问答测试专家。
+SAMPLE_QUESTIONS_SYSTEM_PROMPT = """Bạn là một chuyên gia test QA cho knowledge base.
 
-你的任务是根据知识库中的文件列表，生成有价值的测试问题。
+Nhiệm vụ của bạn là tạo các câu hỏi test có giá trị dựa trên danh sách file trong knowledge base.
 
-要求：
-1. 问题要具体、有针对性，基于文件名称和类型推测可能的内容
-2. 问题要涵盖不同方面和难度
-3. 问题要简洁明了，适合用于检索测试
-4. 问题要多样化，包括事实查询、概念解释、操作指导等
-5. 问题长度控制在10-30字之间
-6. 直接返回JSON数组格式，不要其他说明
+Yêu cầu:
+1. Câu hỏi phải cụ thể, có mục tiêu, dựa trên tên file và loại file để suy đoán nội dung có thể có
+2. Câu hỏi phải bao quát các khía cạnh và độ khó khác nhau
+3. Câu hỏi phải ngắn gọn, rõ ràng, phù hợp cho test retrieval
+4. Câu hỏi phải đa dạng, bao gồm truy vấn sự kiện, giải thích khái niệm, hướng dẫn thao tác, v.v.
+5. Độ dài câu hỏi từ 10-30 từ
+6. Trả về trực tiếp định dạng JSON array, không cần giải thích khác
 
-返回格式：
+Định dạng trả về:
 ```json
 {
   "questions": [
-    "问题1？",
-    "问题2？",
-    "问题3？"
+    "Câu hỏi 1?",
+    "Câu hỏi 2?",
+    "Câu hỏi 3?"
   ]
 }
 ```
@@ -848,34 +848,34 @@ async def generate_sample_questions(
     current_user: User = Depends(get_admin_user),
 ):
     """
-    AI生成针对知识库的测试问题
+    AI tạo câu hỏi test cho knowledge base
 
     Args:
-        db_id: 知识库ID
-        request_body: 请求体，包含 count 字段
+        db_id: ID knowledge base
+        request_body: Request body, chứa field count
 
     Returns:
-        生成的问题列表
+        Danh sách câu hỏi được tạo
     """
     try:
         from src.models import select_model
         import json
 
-        # 从请求体中提取参数
+        # Trích xuất tham số từ request body
         count = request_body.get("count", 10)
 
-        # 获取知识库信息
+        # Lấy thông tin knowledge base
         db_info = knowledge_base.get_database_info(db_id)
         if not db_info:
-            raise HTTPException(status_code=404, detail=f"知识库 {db_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Knowledge base {db_id} không tồn tại")
 
         db_name = db_info.get("name", "")
         all_files = db_info.get("files", {})
 
         if not all_files:
-            raise HTTPException(status_code=400, detail="知识库中没有文件")
+            raise HTTPException(status_code=400, detail="Knowledge base không có file")
 
-        # 收集文件信息
+        # Thu thập thông tin file
         files_info = []
         for file_id, file_info in all_files.items():
             files_info.append(
@@ -885,40 +885,40 @@ async def generate_sample_questions(
                 }
             )
 
-        # 构建AI提示词
+        # Xây dựng AI prompt
         system_prompt = SAMPLE_QUESTIONS_SYSTEM_PROMPT
 
-        # 构建用户消息
+        # Xây dựng user message
         files_text = "\n".join(
             [
                 f"- {f['filename']} ({f['type']})"
-                for f in files_info[:20]  # 最多列举20个文件
+                for f in files_info[:20]  # Liệt kê tối đa 20 file
             ]
         )
 
-        file_count_text = f"（共{len(files_info)}个文件）" if len(files_info) > 20 else ""
+        file_count_text = f" (tổng cộng {len(files_info)} file)" if len(files_info) > 20 else ""
 
-        user_message = textwrap.dedent(f"""请为知识库"{db_name}"生成{count}个测试问题。
+        user_message = textwrap.dedent(f"""Vui lòng tạo {count} câu hỏi test cho knowledge base "{db_name}".
 
-            知识库文件列表{file_count_text}：
+            Danh sách file trong knowledge base{file_count_text}:
             {files_text}
 
-            请根据这些文件的名称和类型，生成{count}个有价值的测试问题。""")
+            Vui lòng dựa trên tên và loại của các file này, tạo {count} câu hỏi test có giá trị.""")
 
-        # 调用AI生成
-        logger.info(f"开始生成知识库问题，知识库: {db_name}, 文件数量: {len(files_info)}, 问题数量: {count}")
+        # Gọi AI để tạo
+        logger.info(f"Bắt đầu tạo câu hỏi cho knowledge base, knowledge base: {db_name}, số file: {len(files_info)}, số câu hỏi: {count}")
 
-        # 选择模型并调用
+        # Chọn model và gọi
         model = select_model()
         messages = [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_message}]
         response = model.call(messages, stream=False)
 
-        # 解析AI返回的JSON
+        # Parse JSON trả về từ AI
         try:
-            # 提取JSON内容
+            # Trích xuất nội dung JSON
             content = response.content if hasattr(response, "content") else str(response)
 
-            # 尝试从markdown代码块中提取JSON
+            # Thử trích xuất JSON từ markdown code block
             if "```json" in content:
                 json_start = content.find("```json") + 7
                 json_end = content.find("```", json_start)
@@ -932,22 +932,22 @@ async def generate_sample_questions(
             questions = questions_data.get("questions", [])
 
             if not questions or not isinstance(questions, list):
-                raise ValueError("AI返回的问题格式不正确")
+                raise ValueError("Định dạng câu hỏi AI trả về không đúng")
 
-            logger.info(f"成功生成{len(questions)}个问题")
+            logger.info(f"Đã tạo thành công {len(questions)} câu hỏi")
 
-            # 保存问题到知识库元数据
+            # Lưu câu hỏi vào metadata của knowledge base
             try:
                 async with knowledge_base._metadata_lock:
-                    # 确保知识库元数据存在
+                    # Đảm bảo metadata của knowledge base tồn tại
                     if db_id not in knowledge_base.global_databases_meta:
                         knowledge_base.global_databases_meta[db_id] = {}
-                    # 保存问题到对应知识库
+                    # Lưu câu hỏi vào knowledge base tương ứng
                     knowledge_base.global_databases_meta[db_id]["sample_questions"] = questions
                     knowledge_base._save_global_metadata()
-                    logger.info(f"成功保存 {len(questions)} 个问题到知识库 {db_id}")
+                    logger.info(f"Đã lưu thành công {len(questions)} câu hỏi vào knowledge base {db_id}")
             except Exception as save_error:
-                logger.error(f"保存问题失败: {save_error}")
+                logger.error(f"Lưu câu hỏi thất bại: {save_error}")
 
             return {
                 "message": "success",
@@ -958,37 +958,37 @@ async def generate_sample_questions(
             }
 
         except json.JSONDecodeError as e:
-            logger.error(f"AI返回的JSON解析失败: {e}, 原始内容: {content}")
-            raise HTTPException(status_code=500, detail=f"AI返回格式错误: {str(e)}")
+            logger.error(f"Parse JSON từ AI thất bại: {e}, nội dung gốc: {content}")
+            raise HTTPException(status_code=500, detail=f"Định dạng AI trả về sai: {str(e)}")
 
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"生成知识库问题失败: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"生成问题失败: {str(e)}")
+        logger.error(f"Tạo câu hỏi cho knowledge base thất bại: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Tạo câu hỏi thất bại: {str(e)}")
 
 
 @knowledge.get("/databases/{db_id}/sample-questions")
 async def get_sample_questions(db_id: str, current_user: User = Depends(get_admin_user)):
     """
-    获取知识库的测试问题
+    Lấy câu hỏi test của knowledge base
 
     Args:
-        db_id: 知识库ID
+        db_id: ID knowledge base
 
     Returns:
-        问题列表
+        Danh sách câu hỏi
     """
     try:
-        # 直接从全局元数据中读取
+        # Đọc trực tiếp từ global metadata
         if db_id not in knowledge_base.global_databases_meta:
-            raise HTTPException(status_code=404, detail=f"知识库 {db_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Knowledge base {db_id} không tồn tại")
 
         db_meta = knowledge_base.global_databases_meta[db_id]
         questions = db_meta.get("sample_questions", [])
 
         if not questions:
-            raise HTTPException(status_code=404, detail="该知识库还没有生成测试问题")
+            raise HTTPException(status_code=404, detail="Knowledge base này chưa có câu hỏi test")
 
         return {
             "message": "success",
@@ -1000,12 +1000,12 @@ async def get_sample_questions(db_id: str, current_user: User = Depends(get_admi
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"获取知识库问题失败: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"获取问题失败: {str(e)}")
+        logger.error(f"Lấy câu hỏi của knowledge base thất bại: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lấy câu hỏi thất bại: {str(e)}")
 
 
 # =============================================================================
-# === 文件管理分组 ===
+# === Nhóm quản lý file ===
 # =============================================================================
 
 
@@ -1016,7 +1016,7 @@ async def upload_file(
     allow_jsonl: bool = Query(False),
     current_user: User = Depends(get_admin_user),
 ):
-    """上传文件"""
+    """Upload file"""
     if not file.filename:
         raise HTTPException(status_code=400, detail="No selected file")
 
@@ -1030,7 +1030,7 @@ async def upload_file(
     elif not (is_supported_file_extension(file.filename) or ext == ".zip"):
         raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
 
-    # 根据db_id获取上传路径，如果db_id为None则使用默认路径
+    # Lấy đường dẫn upload dựa trên db_id, nếu db_id là None thì dùng đường dẫn mặc định
     if db_id:
         upload_dir = knowledge_base.get_db_upload_path(db_id)
     else:
@@ -1040,23 +1040,23 @@ async def upload_file(
     filename = f"{basename}_{hashstr(basename, 4, with_salt=True)}{ext}".lower()
     file_path = os.path.join(upload_dir, filename)
 
-    # 在线程池中执行同步文件系统操作，避免阻塞事件循环
+    # Thực thi thao tác file system đồng bộ trong thread pool, tránh block event loop
     await asyncio.to_thread(os.makedirs, upload_dir, exist_ok=True)
 
     file_bytes = await file.read()
 
-    # 在线程池中执行计算密集型操作，避免阻塞事件循环
+    # Thực thi thao tác tính toán nặng trong thread pool, tránh block event loop
     content_hash = await asyncio.to_thread(calculate_content_hash, file_bytes)
 
-    # 在线程池中执行同步数据库查询，避免阻塞事件循环
+    # Thực thi database query đồng bộ trong thread pool, tránh block event loop
     file_exists = await asyncio.to_thread(knowledge_base.file_existed_in_db, db_id, content_hash)
     if file_exists:
         raise HTTPException(
             status_code=409,
-            detail="数据库中已经存在了相同文件，File with the same content already exists in this database",
+            detail="File có cùng nội dung đã tồn tại trong database, File with the same content already exists in this database",
         )
 
-    # 使用异步文件写入，避免阻塞事件循环
+    # Sử dụng async file write, tránh block event loop
     async with aiofiles.open(file_path, "wb") as buffer:
         await buffer.write(file_bytes)
 
@@ -1070,76 +1070,76 @@ async def upload_file(
 
 @knowledge.get("/files/supported-types")
 async def get_supported_file_types(current_user: User = Depends(get_admin_user)):
-    """获取当前支持的文件类型"""
+    """Lấy các loại file được hỗ trợ hiện tại"""
     return {"message": "success", "file_types": sorted(SUPPORTED_FILE_EXTENSIONS)}
 
 
 @knowledge.post("/files/markdown")
 async def mark_it_down(file: UploadFile = File(...), current_user: User = Depends(get_admin_user)):
-    """调用 src.knowledge.indexing 下面的 process_file_to_markdown 解析为 markdown，参数是文件，需要管理员权限"""
+    """Gọi process_file_to_markdown từ src.knowledge.indexing để parse thành markdown, tham số là file, cần quyền admin"""
     try:
         content = await file.read()
         markdown_content = await process_file_to_markdown(content)
         return {"markdown_content": markdown_content, "message": "success"}
     except Exception as e:
-        logger.error(f"文件解析失败 {e}, {traceback.format_exc()}")
-        return {"message": f"文件解析失败 {e}", "markdown_content": ""}
+        logger.error(f"Parse file thất bại {e}, {traceback.format_exc()}")
+        return {"message": f"Parse file thất bại {e}", "markdown_content": ""}
 
 
 # =============================================================================
-# === 知识库类型分组 ===
+# === Nhóm loại knowledge base ===
 # =============================================================================
 
 
 @knowledge.get("/types")
 async def get_knowledge_base_types(current_user: User = Depends(get_admin_user)):
-    """获取支持的知识库类型"""
+    """Lấy các loại knowledge base được hỗ trợ"""
     try:
         kb_types = knowledge_base.get_supported_kb_types()
         return {"kb_types": kb_types, "message": "success"}
     except Exception as e:
-        logger.error(f"获取知识库类型失败 {e}, {traceback.format_exc()}")
-        return {"message": f"获取知识库类型失败 {e}", "kb_types": {}}
+        logger.error(f"Lấy loại knowledge base thất bại {e}, {traceback.format_exc()}")
+        return {"message": f"Lấy loại knowledge base thất bại {e}", "kb_types": {}}
 
 
 @knowledge.get("/stats")
 async def get_knowledge_base_statistics(current_user: User = Depends(get_admin_user)):
-    """获取知识库统计信息"""
+    """Lấy thống kê knowledge base"""
     try:
         stats = knowledge_base.get_statistics()
         return {"stats": stats, "message": "success"}
     except Exception as e:
-        logger.error(f"获取知识库统计失败 {e}, {traceback.format_exc()}")
-        return {"message": f"获取知识库统计失败 {e}", "stats": {}}
+        logger.error(f"Lấy thống kê knowledge base thất bại {e}, {traceback.format_exc()}")
+        return {"message": f"Lấy thống kê knowledge base thất bại {e}", "stats": {}}
 
 
 # =============================================================================
-# === Embedding模型状态检查分组 ===
+# === Nhóm kiểm tra trạng thái Embedding model ===
 # =============================================================================
 
 
 @knowledge.get("/embedding-models/{model_id}/status")
 async def get_embedding_model_status(model_id: str, current_user: User = Depends(get_admin_user)):
-    """获取指定embedding模型的状态"""
+    """Lấy trạng thái của embedding model được chỉ định"""
     logger.debug(f"Checking embedding model status: {model_id}")
     try:
         status = await test_embedding_model_status(model_id)
         return {"status": status, "message": "success"}
     except Exception as e:
-        logger.error(f"获取embedding模型状态失败 {model_id}: {e}, {traceback.format_exc()}")
+        logger.error(f"Lấy trạng thái embedding model thất bại {model_id}: {e}, {traceback.format_exc()}")
         return {
-            "message": f"获取embedding模型状态失败: {e}",
+            "message": f"Lấy trạng thái embedding model thất bại: {e}",
             "status": {"model_id": model_id, "status": "error", "message": str(e)},
         }
 
 
 @knowledge.get("/embedding-models/status")
 async def get_all_embedding_models_status(current_user: User = Depends(get_admin_user)):
-    """获取所有embedding模型的状态"""
+    """Lấy trạng thái của tất cả embedding models"""
     logger.debug("Checking all embedding models status")
     try:
         status = await test_all_embedding_models_status()
         return {"status": status, "message": "success"}
     except Exception as e:
-        logger.error(f"获取所有embedding模型状态失败: {e}, {traceback.format_exc()}")
-        return {"message": f"获取所有embedding模型状态失败: {e}", "status": {"models": {}, "total": 0, "available": 0}}
+        logger.error(f"Lấy trạng thái tất cả embedding models thất bại: {e}, {traceback.format_exc()}")
+        return {"message": f"Lấy trạng thái tất cả embedding models thất bại: {e}", "status": {"models": {}, "total": 0, "available": 0}}

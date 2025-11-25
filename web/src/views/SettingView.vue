@@ -1,22 +1,22 @@
 <template>
   <div class="setting-view">
-    <HeaderComponent title="设置" class="setting-header">
+    <HeaderComponent title="Cài đặt" class="setting-header">
     </HeaderComponent>
     <div class="setting-container layout-container">
       <div class="sider" v-if="state.windowWidth > 520">
-        <a-button type="text" v-if="userStore.isSuperAdmin" :class="{ activesec: state.section === 'base'}" @click="state.section='base'" :icon="h(SettingOutlined)"> 基本设置 </a-button>
-        <a-button type="text" v-if="userStore.isSuperAdmin" :class="{ activesec: state.section === 'model'}" @click="state.section='model'" :icon="h(CodeOutlined)"> 模型配置 </a-button>
-        <a-button type="text" :class="{ activesec: state.section === 'user'}" @click="state.section='user'" :icon="h(UserOutlined)" v-if="userStore.isAdmin"> 用户管理 </a-button>
+        <a-button type="text" v-if="userStore.isSuperAdmin" :class="{ activesec: state.section === 'base'}" @click="state.section='base'" :icon="h(SettingOutlined)"> Cài đặt cơ bản </a-button>
+        <a-button type="text" v-if="userStore.isSuperAdmin" :class="{ activesec: state.section === 'model'}" @click="state.section='model'" :icon="h(CodeOutlined)"> Cấu hình mô hình </a-button>
+        <a-button type="text" :class="{ activesec: state.section === 'user'}" @click="state.section='user'" :icon="h(UserOutlined)" v-if="userStore.isAdmin"> Quản lý người dùng </a-button>
       </div>
       <div class="setting" v-if="(state.windowWidth <= 520 || state.section === 'base') && userStore.isSuperAdmin">
-        <h3>检索配置</h3>
+        <h3>Cấu hình truy xuất</h3>
         <div class="section">
           <div class="card card-select">
-            <span class="label">{{ items?.default_model?.des || '默认对话模型' }}</span>
+            <span class="label">{{ items?.default_model?.des || 'Mô hình hội thoại mặc định' }}</span>
             <ModelSelectorComponent
               @select-model="handleChatModelSelect"
               :model_spec="configStore.config?.default_model"
-              placeholder="请选择默认模型"
+              placeholder="Vui lòng chọn mô hình mặc định"
             />
           </div>
           <div class="card card-select">
@@ -24,7 +24,7 @@
             <ModelSelectorComponent
               @select-model="handleFastModelSelect"
               :model_spec="configStore.config?.fast_model"
-              placeholder="请选择模型"
+              placeholder="Vui lòng chọn mô hình"
             />
           </div>
           <div class="card card-select">
@@ -82,9 +82,9 @@
             </a-select>
           </div>
         </div>
-        <h3>内容审查配置</h3>
+        <h3>Cấu hình kiểm duyệt nội dung</h3>
         <div class="section">
-          <!-- 内容审查配置 -->
+          <!-- Cấu hình kiểm duyệt nội dung -->
           <div class="card">
             <span class="label">{{ items?.enable_content_guard.des }}</span>
             <a-switch
@@ -104,65 +104,65 @@
             <ModelSelectorComponent
               @select-model="handleContentGuardModelSelect"
               :model_spec="configStore.config?.content_guard_llm_model"
-              placeholder="请选择模型"
+              placeholder="Vui lòng chọn mô hình"
             />
           </div>
         </div>
 
-        <!-- 服务链接部分 -->
+        <!-- Phần liên kết dịch vụ -->
         <div v-if="userStore.isAdmin">
-          <h3>服务链接</h3>
-          <p>快速访问系统相关的外部服务，需要将 localhost 替换为实际的 IP 地址。</p>
+          <h3>Liên kết dịch vụ</h3>
+          <p>Truy cập nhanh các dịch vụ bên ngoài liên quan đến hệ thống, cần thay thế localhost bằng địa chỉ IP thực tế.</p>
           <div class="services-grid">
             <div class="service-link-card">
               <div class="service-info">
-                <h4>Neo4j 浏览器</h4>
-                <p>图数据库管理界面</p>
+                <h4>Trình duyệt Neo4j</h4>
+                <p>Giao diện quản lý cơ sở dữ liệu đồ thị</p>
               </div>
                             <a-button type="default" @click="openLink('http://localhost:7474/')" :icon="h(GlobalOutlined)">
-                访问
+                Truy cập
               </a-button>
             </div>
 
             <div class="service-link-card">
               <div class="service-info">
-                <h4>API 接口文档</h4>
-                <p>系统接口文档和调试工具</p>
+                <h4>Tài liệu giao diện API</h4>
+                <p>Tài liệu giao diện hệ thống và công cụ gỡ lỗi</p>
               </div>
               <a-button type="default" @click="openLink('http://localhost:5050/docs')" :icon="h(GlobalOutlined)">
-                访问
+                Truy cập
               </a-button>
             </div>
 
             <div class="service-link-card">
               <div class="service-info">
-                <h4>MinIO 对象存储</h4>
-                <p>文件存储管理控制台</p>
+                <h4>Lưu trữ đối tượng MinIO</h4>
+                <p>Bảng điều khiển quản lý lưu trữ tệp</p>
               </div>
               <a-button type="default" @click="openLink('http://localhost:9001')" :icon="h(GlobalOutlined)">
-                访问
+                Truy cập
               </a-button>
             </div>
 
             <div class="service-link-card">
               <div class="service-info">
-                <h4>Milvus WebUI</h4>
-                <p>向量数据库管理界面</p>
+                <h4>Giao diện web Milvus</h4>
+                <p>Giao diện quản lý cơ sở dữ liệu vector</p>
               </div>
               <a-button type="default" @click="openLink('http://localhost:9091/webui/')" :icon="h(GlobalOutlined)">
-                访问
+                Truy cập
               </a-button>
             </div>
           </div>
         </div>
       </div>
       <div class="setting" v-if="(state.windowWidth <= 520 || state.section === 'model') && userStore.isSuperAdmin">
-        <h3>模型配置</h3>
-        <p>请在 <code>.env</code> 文件中配置对应的 APIKEY，并重新启动服务</p>
+        <h3>Cấu hình mô hình</h3>
+        <p>Vui lòng cấu hình APIKEY tương ứng trong tệp <code>.env</code> và khởi động lại dịch vụ</p>
         <ModelProvidersComponent />
       </div>
 
-      <!-- TODO 用户管理优化，添加姓名（默认使用用户名配置项） -->
+      <!-- TODO Tối ưu hóa quản lý người dùng, thêm tên (mặc định sử dụng mục cấu hình tên người dùng) -->
       <div class="setting" v-if="(state.windowWidth <= 520 || state.section === 'user') && userStore.isAdmin">
          <UserManagementComponent />
       </div>
@@ -195,8 +195,8 @@ const state = reactive({
   loading: false,
   section: 'base',
   windowWidth: window?.innerWidth || 0,
-  modelStatuses: {}, // 存储embedding模型状态
-  checkingStatus: false // 是否正在检查状态
+  modelStatuses: {}, // Lưu trữ trạng thái mô hình embedding
+  checkingStatus: false // Có đang kiểm tra trạng thái hay không
 })
 
 const embedModelChoices = computed(() => {
@@ -263,7 +263,7 @@ onUnmounted(() => {
 
 
 
-// 检查所有embedding模型状态
+// Kiểm tra trạng thái tất cả mô hình embedding
 const checkAllModelStatus = async () => {
   try {
     state.checkingStatus = true
@@ -272,14 +272,14 @@ const checkAllModelStatus = async () => {
       state.modelStatuses = response.status.models
     }
   } catch (error) {
-    console.error('检查所有模型状态失败:', error)
-    message.error('获取模型状态失败')
+    console.error('Kiểm tra trạng thái tất cả mô hình thất bại:', error)
+    message.error('Lấy trạng thái mô hình thất bại')
   } finally {
     state.checkingStatus = false
   }
 }
 
-// 获取模型状态图标
+// Lấy biểu tượng trạng thái mô hình
 const getModelStatusIcon = (modelId) => {
   const status = state.modelStatuses[modelId]
   if (!status) return '○'
@@ -289,7 +289,7 @@ const getModelStatusIcon = (modelId) => {
   return '○'
 }
 
-// 获取模型状态颜色
+// Lấy màu trạng thái mô hình
 const getModelStatusColor = (modelId) => {
   const status = state.modelStatuses[modelId]
   if (!status) return '#999'
@@ -298,17 +298,17 @@ const getModelStatusColor = (modelId) => {
   if (status.status === 'error') return '#faad14'
   return '#999'
 }
-// 获取模型状态提示文本
+// Lấy văn bản gợi ý trạng thái mô hình
 const getModelStatusTooltip = (modelId) => {
   const status = state.modelStatuses[modelId]
-  if (!status) return '状态未知'
+  if (!status) return 'Trạng thái không xác định'
 
   let statusText = ''
-  if (status.status === 'available') statusText = '可用'
-  else if (status.status === 'unavailable') statusText = '不可用'
-  else if (status.status === 'error') statusText = '错误'
+  if (status.status === 'available') statusText = 'Khả dụng'
+  else if (status.status === 'unavailable') statusText = 'Không khả dụng'
+  else if (status.status === 'error') statusText = 'Lỗi'
 
-  const message = status.message || '无详细信息'
+  const message = status.message || 'Không có thông tin chi tiết'
   return `${statusText}: ${message}`
 }
 
@@ -509,7 +509,7 @@ const openLink = (url) => {
 </style>
 
 <style lang="less">
-// 添加全局样式以确保滚动功能在dropdown内正常工作
+// Thêm style toàn cục để đảm bảo chức năng cuộn hoạt động bình thường trong dropdown
 .ant-dropdown-menu {
   &.scrollable-menu {
     max-height: 300px;

@@ -1,19 +1,19 @@
 <template>
   <div class="dashboard-container">
-    <!-- 顶部状态条 -->
+    <!-- Thanh trạng thái đầu trang -->
 
-    <!-- 现代化顶部统计栏 -->
+    <!-- Thanh thống kê hiện đại -->
     <div class="modern-stats-header">
       <StatusBar />
       <StatsOverviewComponent :basic-stats="basicStats" />
     </div>
 
-    <!-- Grid布局的主要内容区域 -->
+    <!-- Khu vực nội dung chính bố cục Grid -->
     <div class="dashboard-grid">
-      <!-- 调用统计模块 - 占据2x1网格 -->
+      <!-- Module thống kê cuộc gọi - Chiếm lưới 2x1 -->
       <CallStatsComponent :loading="loading" ref="callStatsRef" />
 
-      <!-- 用户活跃度分析 - 占据1x1网格 -->
+      <!-- Phân tích hoạt động người dùng - Chiếm lưới 1x1 -->
       <div class="grid-item user-stats">
         <UserStatsComponent
           :user-stats="allStatsData?.users"
@@ -22,7 +22,7 @@
         />
       </div>
 
-      <!-- AI智能体分析 - 占据1x1网格 -->
+      <!-- Phân tích AI Agent - Chiếm lưới 1x1 -->
       <div class="grid-item agent-stats">
         <AgentStatsComponent
           :agent-stats="allStatsData?.agents"
@@ -31,7 +31,7 @@
         />
       </div>
 
-      <!-- 工具调用监控 - 占据1x1网格 -->
+      <!-- Giám sát gọi công cụ - Chiếm lưới 1x1 -->
       <div class="grid-item tool-stats">
         <ToolStatsComponent
           :tool-stats="allStatsData?.tools"
@@ -40,7 +40,7 @@
         />
       </div>
 
-      <!-- 知识库使用情况 - 占据1x1网格 -->
+      <!-- Tình hình sử dụng kho kiến thức - Chiếm lưới 1x1 -->
       <div class="grid-item knowledge-stats">
         <KnowledgeStatsComponent
           :knowledge-stats="allStatsData?.knowledge"
@@ -49,34 +49,34 @@
         />
       </div>
 
-      <!-- 对话记录 - 占据1x1网格 -->
+      <!-- Lịch sử hội thoại - Chiếm lưới 1x1 -->
       <div class="grid-item conversations">
-        <a-card class="conversations-section" title="对话记录" :loading="loading">
+        <a-card class="conversations-section" title="Lịch sử hội thoại" :loading="loading">
           <template #extra>
             <a-space>
               <a-input
                 v-model:value="filters.user_id"
-                placeholder="用户ID"
+                placeholder="ID Người dùng"
                 size="small"
                 style="width: 120px"
                 @change="handleFilterChange"
               />
               <a-select
                 v-model:value="filters.status"
-                placeholder="状态"
+                placeholder="Trạng thái"
                 size="small"
                 style="width: 100px"
                 @change="handleFilterChange"
               >
-                <a-select-option value="active">活跃</a-select-option>
-                <a-select-option value="deleted">已删除</a-select-option>
-                <a-select-option value="all">全部</a-select-option>
+                <a-select-option value="active">Hoạt động</a-select-option>
+                <a-select-option value="deleted">Đã xóa</a-select-option>
+                <a-select-option value="all">Tất cả</a-select-option>
               </a-select>
               <a-button size="small" @click="loadConversations" :loading="loading">
-                刷新
+                Làm mới
               </a-button>
               <a-button size="small" @click="feedbackModal.show()">
-                反馈详情
+                Chi tiết phản hồi
               </a-button>
             </a-space>
           </template>
@@ -92,11 +92,11 @@
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'title'">
-                <a @click="handleViewDetail(record)" class="conversation-title" :class="{ 'loading': loadingDetail }">{{ record.title || '未命名对话' }}</a>
+                <a @click="handleViewDetail(record)" class="conversation-title" :class="{ 'loading': loadingDetail }">{{ record.title || 'Hội thoại chưa đặt tên' }}</a>
               </template>
               <template v-if="column.key === 'status'">
                 <a-tag :color="record.status === 'active' ? 'green' : 'red'" size="small">
-                  {{ record.status === 'active' ? '活跃' : '已删除' }}
+                  {{ record.status === 'active' ? 'Hoạt động' : 'Đã xóa' }}
                 </a-tag>
               </template>
               <template v-if="column.key === 'updated_at'">
@@ -104,7 +104,7 @@
               </template>
               <template v-if="column.key === 'actions'">
                 <a-button type="link" size="small" @click="handleViewDetail(record)" :loading="loadingDetail">
-                  详情
+                  Chi tiết
                 </a-button>
               </template>
             </template>
@@ -113,7 +113,7 @@
       </div>
     </div>
 
-    <!-- 反馈模态框 -->
+    <!-- Modal phản hồi -->
     <FeedbackModalComponent ref="feedbackModal" />
   </div>
 </template>
@@ -124,7 +124,7 @@ import { message } from 'ant-design-vue'
 import { dashboardApi } from '@/apis/dashboard_api'
 import dayjs, { parseToShanghai } from '@/utils/time'
 
-// 导入子组件
+// Import component con
 import StatusBar from '@/components/StatusBar.vue'
 import UserStatsComponent from '@/components/dashboard/UserStatsComponent.vue'
 import ToolStatsComponent from '@/components/dashboard/ToolStatsComponent.vue'
@@ -134,10 +134,10 @@ import CallStatsComponent from '@/components/dashboard/CallStatsComponent.vue'
 import StatsOverviewComponent from '@/components/dashboard/StatsOverviewComponent.vue'
 import FeedbackModalComponent from '@/components/dashboard/FeedbackModalComponent.vue'
 
-// 组件引用
+// Tham chiếu component
 const feedbackModal = ref(null)
 
-// 统计数据 - 使用新的响应式结构
+// Dữ liệu thống kê - Sử dụng cấu trúc reactive mới
 const basicStats = ref({})
 const allStatsData = ref({
   users: null,
@@ -146,22 +146,22 @@ const allStatsData = ref({
   agents: null
 })
 
-// 过滤器
+// Bộ lọc
 const filters = reactive({
   user_id: '',
   agent_id: '',
   status: 'active',
 })
 
-// 对话列表
+// Danh sách hội thoại
 const conversations = ref([])
 const loading = ref(false)
 const loadingDetail = ref(false)
 
-// 调用统计子组件引用
+// Tham chiếu component con thống kê cuộc gọi
 const callStatsRef = ref(null)
 
-// 分页
+// Phân trang
 const conversationPagination = reactive({
   current: 1,
   pageSize: 8,
@@ -171,66 +171,66 @@ const conversationPagination = reactive({
   showTotal: (total, range) => `${range[0]}-${range[1]} / ${total}`,
 })
 
-// 表格列定义
+// Định nghĩa cột bảng
 const conversationColumns = [
   {
-    title: '对话标题',
+    title: 'Tiêu đề hội thoại',
     dataIndex: 'title',
     key: 'title',
     ellipsis: true,
   },
   {
-    title: '用户',
+    title: 'Người dùng',
     dataIndex: 'user_id',
     key: 'user_id',
     width: '80px',
     ellipsis: true,
   },
   {
-    title: '消息数',
+    title: 'Số tin nhắn',
     dataIndex: 'message_count',
     key: 'message_count',
     width: '60px',
     align: 'center',
   },
   {
-    title: '状态',
+    title: 'Trạng thái',
     dataIndex: 'status',
     key: 'status',
     width: '70px',
     align: 'center',
   },
   {
-    title: '更新时间',
+    title: 'Thời gian cập nhật',
     dataIndex: 'updated_at',
     key: 'updated_at',
     width: '120px',
   },
   {
-    title: '操作',
+    title: 'Thao tác',
     key: 'actions',
     width: '60px',
     align: 'center',
   },
 ]
 
-// 子组件引用
+// Tham chiếu component con
 const userStatsRef = ref(null)
 const toolStatsRef = ref(null)
 const knowledgeStatsRef = ref(null)
 const agentStatsRef = ref(null)
 
-// 加载统计数据 - 使用并行API调用
+// Tải dữ liệu thống kê - Sử dụng gọi API song song
 const loadAllStats = async () => {
   loading.value = true
   try {
-    // 使用并行API调用获取所有统计数据
+    // Sử dụng gọi API song song để lấy tất cả dữ liệu thống kê
     const response = await dashboardApi.getAllStats()
 
-    // 更新基础统计数据
+    // Cập nhật dữ liệu thống kê cơ bản
     basicStats.value = response.basic
 
-    // 更新详细统计数据
+    // Cập nhật dữ liệu thống kê chi tiết
     allStatsData.value = {
       users: response.users,
       tools: response.tools,
@@ -238,30 +238,30 @@ const loadAllStats = async () => {
       agents: response.agents
     }
 
-    console.log('Dashboard 数据加载完成:', response)
-    message.success('数据加载成功')
+    console.log('Tải dữ liệu Dashboard hoàn tất:', response)
+    message.success('Tải dữ liệu thành công')
   } catch (error) {
-    console.error('加载统计数据失败:', error)
-    message.error('加载统计数据失败')
+    console.error('Tải dữ liệu thống kê thất bại:', error)
+    message.error('Tải dữ liệu thống kê thất bại')
 
-    // 如果并行请求失败，尝试单独加载基础数据
+    // Nếu yêu cầu song song thất bại, thử tải riêng dữ liệu cơ bản
     try {
       const basicResponse = await dashboardApi.getStats()
       basicStats.value = basicResponse
-      message.warning('详细数据加载失败，仅显示基础统计')
+      message.warning('Tải dữ liệu chi tiết thất bại, chỉ hiển thị thống kê cơ bản')
     } catch (basicError) {
-      console.error('加载基础统计数据也失败:', basicError)
-      message.error('无法加载任何统计数据')
+      console.error('Tải dữ liệu thống kê cơ bản cũng thất bại:', basicError)
+      message.error('Không thể tải bất kỳ dữ liệu thống kê nào')
     }
   } finally {
     loading.value = false
   }
 }
 
-// 保留原有的loadStats函数以兼容旧代码
+// Giữ lại hàm loadStats cũ để tương thích mã cũ
 const loadStats = loadAllStats
 
-// 加载对话列表
+// Tải danh sách hội thoại
 const loadConversations = async () => {
   try {
     const params = {
@@ -274,15 +274,15 @@ const loadConversations = async () => {
 
     const response = await dashboardApi.getConversations(params)
     conversations.value = response
-    // Note: 由于后端没有返回总数，这里暂时设置为当前数据长度
+    // Note: Do backend không trả về tổng số, tạm thời đặt là độ dài dữ liệu hiện tại
     conversationPagination.total = response.length
   } catch (error) {
-    console.error('加载对话列表失败:', error)
-    message.error('加载对话列表失败')
+    console.error('Tải danh sách hội thoại thất bại:', error)
+    message.error('Tải danh sách hội thoại thất bại')
   }
 }
 
-// 日期格式化
+// Định dạng ngày tháng
 const formatDate = (dateString) => {
   if (!dateString) return '-'
   const parsed = parseToShanghai(dateString)
@@ -294,35 +294,35 @@ const formatDate = (dateString) => {
     return parsed.format('HH:mm')
   }
   if (diffDays === 1) {
-    return '昨天'
+    return 'Hôm qua'
   }
   if (diffDays < 7) {
-    return `${diffDays}天前`
+    return `${diffDays} ngày trước`
   }
   return parsed.format('MM-DD')
 }
 
-// 查看对话详情
+// Xem chi tiết hội thoại
 const handleViewDetail = async (record) => {
   try {
     loadingDetail.value = true
     const detail = await dashboardApi.getConversationDetail(record.thread_id)
     console.log(detail)
   } catch (error) {
-    console.error('获取对话详情失败:', error)
-    message.error('获取对话详情失败')
+    console.error('Lấy chi tiết hội thoại thất bại:', error)
+    message.error('Lấy chi tiết hội thoại thất bại')
   } finally {
     loadingDetail.value = false
   }
 }
 
-// 处理过滤器变化
+// Xử lý thay đổi bộ lọc
 const handleFilterChange = () => {
   conversationPagination.current = 1
   loadConversations()
 }
 
-// 处理表格变化
+// Xử lý thay đổi bảng
 const handleTableChange = (pag) => {
   conversationPagination.current = pag.current
   conversationPagination.pageSize = pag.pageSize
@@ -330,7 +330,7 @@ const handleTableChange = (pag) => {
 }
 
 
-// 清理函数 - 清理所有子组件的图表实例
+// Hàm dọn dẹp - Dọn dẹp tất cả instance biểu đồ của component con
 const cleanupCharts = () => {
   if (userStatsRef.value?.cleanup) userStatsRef.value.cleanup()
   if (toolStatsRef.value?.cleanup) userStatsRef.value.cleanup()
@@ -339,13 +339,13 @@ const cleanupCharts = () => {
   if (callStatsRef.value?.cleanup) callStatsRef.value.cleanup()
 }
 
-// 初始化
+// Khởi tạo
 onMounted(() => {
   loadAllStats()
   loadConversations()
 })
 
-// 组件卸载时清理图表
+// Dọn dẹp biểu đồ khi hủy component
 onUnmounted(() => {
   cleanupCharts()
 })
@@ -360,7 +360,7 @@ onUnmounted(() => {
   overflow-x: hidden;
 }
 
-// Dashboard 特有的网格布局
+// Bố cục lưới đặc thù của Dashboard
 .dashboard-grid {
   display: grid;
   padding: 16px;
@@ -388,7 +388,7 @@ onUnmounted(() => {
       }
     }
 
-    // 大页面布局：第一行 2x1 + 1x1，第二行 3x1x1
+    // Bố cục trang lớn: Hàng đầu 2x1 + 1x1, hàng hai 3x1x1
     &.call-stats {
       grid-column: 1 / 3;
       grid-row: 1 / 2;
@@ -427,7 +427,7 @@ onUnmounted(() => {
   }
 }
 
-// Dashboard 特有的卡片样式
+// Style thẻ đặc thù của Dashboard
 .conversations-section,
 .call-stats-section {
   background-color: var(--gray-0);
@@ -467,7 +467,7 @@ onUnmounted(() => {
   }
 }
 
-// Dashboard 特有的占位符样式
+// Style placeholder đặc thù của Dashboard
 .placeholder-content {
   display: flex;
   flex-direction: column;
@@ -506,7 +506,7 @@ onUnmounted(() => {
   }
 }
 
-// Dashboard 特有的对话记录样式
+// Style lịch sử hội thoại đặc thù của Dashboard
 .conversations-section {
   .conversation-title {
     color: var(--main-500);
@@ -527,7 +527,7 @@ onUnmounted(() => {
   }
 }
 
-// 调用统计模块样式
+// Style module thống kê cuộc gọi
 .call-stats-section {
   .call-stats-container {
     .call-summary {
@@ -575,7 +575,7 @@ onUnmounted(() => {
   }
 }
 
-// Dashboard 特有的响应式设计
+// Thiết kế responsive đặc thù của Dashboard
 @media (max-width: 1200px) {
   .dashboard-grid {
     grid-template-columns: 1fr 1fr;
@@ -583,7 +583,7 @@ onUnmounted(() => {
     gap: 16px;
 
     .grid-item {
-      // 小页面布局：第一行 2x1，第二行和第三行各是 2x1x1
+      // Bố cục trang nhỏ: Hàng đầu 2x1, hàng hai và ba mỗi hàng 2x1x1
       &.call-stats {
         grid-column: 1 / 3;
         grid-row: 1 / 2;

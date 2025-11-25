@@ -1,10 +1,10 @@
 """
-应用配置模块
+Module cấu hình ứng dụng
 
-使用 Pydantic BaseModel 实现配置管理，支持：
-- 从 TOML 文件加载用户配置
-- 仅保存用户修改过的配置项
-- 默认配置定义在代码中
+Sử dụng Pydantic BaseModel để quản lý cấu hình, hỗ trợ:
+- Load user config từ TOML file
+- Chỉ lưu các config item đã được user chỉnh sửa
+- Default config được định nghĩa trong code
 """
 
 import os
@@ -29,88 +29,88 @@ from src.utils.logging_config import logger
 
 
 class Config(BaseModel):
-    """应用配置类"""
+    """Lớp cấu hình ứng dụng"""
 
     # ============================================================
-    # 基础配置
+    # Cấu hình cơ bản
     # ============================================================
-    save_dir: str = Field(default="saves", description="保存目录")
-    model_dir: str = Field(default="", description="本地模型目录")
+    save_dir: str = Field(default="saves", description="Thư mục lưu trữ")
+    model_dir: str = Field(default="", description="Thư mục model local")
 
     # ============================================================
-    # 功能开关
+    # Công tắc chức năng
     # ============================================================
-    enable_reranker: bool = Field(default=False, description="是否开启重排序")
-    enable_content_guard: bool = Field(default=False, description="是否启用内容审查")
-    enable_content_guard_llm: bool = Field(default=False, description="是否启用LLM内容审查")
-    enable_web_search: bool = Field(default=False, description="是否启用网络搜索")
+    enable_reranker: bool = Field(default=False, description="Có bật reranker không")
+    enable_content_guard: bool = Field(default=False, description="Có bật content guard không")
+    enable_content_guard_llm: bool = Field(default=False, description="Có bật LLM content guard không")
+    enable_web_search: bool = Field(default=False, description="Có bật web search không")
 
     # ============================================================
-    # 模型配置
+    # Cấu hình model
     # ============================================================
     default_model: str = Field(
         default="siliconflow/deepseek-ai/DeepSeek-V3.2-Exp",
-        description="默认对话模型",
+        description="Model chat mặc định",
     )
     fast_model: str = Field(
         default="siliconflow/THUDM/GLM-4-9B-0414",
-        description="快速响应模型",
+        description="Model phản hồi nhanh",
     )
     embed_model: str = Field(
         default="siliconflow/BAAI/bge-m3",
-        description="Embedding 模型",
+        description="Embedding model",
     )
     reranker: str = Field(
         default="siliconflow/BAAI/bge-reranker-v2-m3",
-        description="Re-Ranker 模型",
+        description="Re-Ranker model",
     )
     content_guard_llm_model: str = Field(
         default="siliconflow/Qwen/Qwen3-235B-A22B-Instruct-2507",
-        description="内容审查LLM模型",
+        description="LLM model cho content guard",
     )
 
     # ============================================================
-    # 智能体配置
+    # Cấu hình agent
     # ============================================================
-    default_agent_id: str = Field(default="", description="默认智能体ID")
+    default_agent_id: str = Field(default="", description="Agent ID mặc định")
 
     # ============================================================
-    # 模型信息（只读，不持久化）
+    # Thông tin model (chỉ đọc, không persist)
     # ============================================================
     model_names: dict[str, ChatModelProvider] = Field(
         default_factory=lambda: DEFAULT_CHAT_MODEL_PROVIDERS.copy(),
-        description="聊天模型提供商配置",
+        description="Cấu hình chat model providers",
         exclude=True,
     )
     embed_model_names: dict[str, EmbedModelInfo] = Field(
         default_factory=lambda: DEFAULT_EMBED_MODELS.copy(),
-        description="嵌入模型配置",
+        description="Cấu hình embedding models",
         exclude=True,
     )
     reranker_names: dict[str, RerankerInfo] = Field(
         default_factory=lambda: DEFAULT_RERANKERS.copy(),
-        description="重排序模型配置",
+        description="Cấu hình reranker models",
         exclude=True,
     )
 
     # ============================================================
-    # 运行时状态（不持久化）
+    # Runtime state (không persist)
     # ============================================================
     model_provider_status: dict[str, bool] = Field(
         default_factory=dict,
-        description="模型提供商可用状态",
+        description="Trạng thái khả dụng của model providers",
         exclude=True,
     )
     valuable_model_provider: list[str] = Field(
         default_factory=list,
-        description="可用的模型提供商列表",
+        description="Danh sách model providers khả dụng",
         exclude=True,
     )
 
-    # 内部状态
+    # Internal state
     _config_file: Path | None = None
     _user_modified_fields: set[str] = set()
-    _modified_providers: set[str] = set()  # 记录具体修改的模型提供商
+    _modified_providers: set[str] = set()  # Ghi lại các model provider cụ thể đã được chỉnh sửa
 
     model_config = {"arbitrary_types_allowed": True, "extra": "allow"}
 
@@ -122,13 +122,13 @@ class Config(BaseModel):
         self._handle_environment()
 
     def _setup_paths(self):
-        """设置配置文件路径"""
+        """Thiết lập đường dẫn config file"""
         self.save_dir = os.getenv("SAVE_DIR") or self.save_dir
         self._config_file = Path(self.save_dir) / "config" / "base.toml"
         self._config_file.parent.mkdir(parents=True, exist_ok=True)
 
     def _load_user_config(self):
-        """从 TOML 文件加载用户配置"""
+        """Load user config từ TOML file"""
         if not self._config_file or not self._config_file.exists():
             logger.info(f"Config file not found, using defaults: {self._config_file}")
             return
@@ -138,13 +138,13 @@ class Config(BaseModel):
             with open(self._config_file, "rb") as f:
                 user_config = tomli.load(f)
 
-            # 记录用户修改的字段
+            # Ghi lại các field đã được user chỉnh sửa
             self._user_modified_fields = set(user_config.keys())
 
-            # 更新配置
+            # Cập nhật config
             for key, value in user_config.items():
                 if key == "model_names":
-                    # 特殊处理模型配置
+                    # Xử lý đặc biệt cho model config
                     self._load_model_names(value)
                 elif hasattr(self, key):
                     setattr(self, key, value)
@@ -155,22 +155,22 @@ class Config(BaseModel):
             logger.error(f"Failed to load config from {self._config_file}: {e}")
 
     def _load_model_names(self, model_names_data):
-        """加载用户自定义的模型配置"""
+        """Load user custom model config"""
         try:
             for provider, provider_data in model_names_data.items():
                 if provider in self.model_names:
-                    # 更新现有提供商的模型列表
+                    # Cập nhật model list của provider hiện có
                     if "models" in provider_data:
                         self.model_names[provider].models = provider_data["models"]
                 else:
-                    # 添加新的提供商
+                    # Thêm provider mới
                     self.model_names[provider] = ChatModelProvider(**provider_data)
             logger.info(f"Loaded custom model configurations for {len(model_names_data)} providers")
         except Exception as e:
             logger.error(f"Failed to load model names: {e}")
 
     def _load_custom_providers(self):
-        """从独立的TOML文件加载自定义供应商配置"""
+        """Load custom provider config từ TOML file riêng"""
         custom_config_file = self._config_file.parent / "custom_providers.toml"
 
         if not custom_config_file.exists():
@@ -182,7 +182,7 @@ class Config(BaseModel):
             with open(custom_config_file, "rb") as f:
                 custom_config = tomli.load(f)
 
-            # 加载自定义供应商
+            # Load custom providers
             if "model_names" in custom_config:
                 self._load_custom_model_providers(custom_config["model_names"])
 
@@ -190,7 +190,7 @@ class Config(BaseModel):
             logger.error(f"Failed to load custom providers from {custom_config_file}: {e}")
 
     def _load_custom_model_providers(self, providers_data):
-        """加载自定义模型供应商"""
+        """Load custom model providers"""
         try:
             for provider, provider_data in providers_data.items():
                 provider_data["custom"] = True
@@ -200,8 +200,8 @@ class Config(BaseModel):
             logger.error(f"Failed to load custom model providers: {e}")
 
     def _handle_environment(self):
-        """处理环境变量和运行时状态"""
-        # 处理模型目录
+        """Xử lý environment variables và runtime state"""
+        # Xử lý model directory
         self.model_dir = os.environ.get("MODEL_DIR") or self.model_dir
         if self.model_dir:
             if os.path.exists(self.model_dir):
@@ -211,7 +211,7 @@ class Config(BaseModel):
                     f"Model directory ({self.model_dir}) does not exist. If not configured, please ignore it."
                 )
 
-        # 检查模型提供商的环境变量
+        # Kiểm tra environment variables của model providers
         self.model_provider_status = {}
         for provider, info in self.model_names.items():
             env_var = info.env
@@ -220,34 +220,34 @@ class Config(BaseModel):
                 self.model_provider_status[provider] = True
             else:
                 api_key = os.environ.get(env_var)
-                # 如果获取到的值与环境变量名不同，说明环境变量存在或配置了直接值
+                # Nếu giá trị lấy được khác với tên env var, nghĩa là env var tồn tại hoặc đã config giá trị trực tiếp
                 self.model_provider_status[provider] = bool(api_key or info.custom)
 
-        # 检查网络搜索
+        # Kiểm tra web search
         if os.getenv("TAVILY_API_KEY"):
             self.enable_web_search = True
 
-        # 获取可用的模型提供商
+        # Lấy các model providers khả dụng
         self.valuable_model_provider = [k for k, v in self.model_provider_status.items() if v]
 
         if not self.valuable_model_provider:
             raise ValueError("No model provider available, please check your `.env` file.")
 
     def save(self):
-        """保存配置到 TOML 文件（仅保存用户修改的字段）"""
+        """Lưu config vào TOML file (chỉ lưu các field đã được user chỉnh sửa)"""
         if not self._config_file:
             logger.warning("Config file path not set")
             return
 
         logger.info(f"Saving config to {self._config_file}")
 
-        # 获取默认配置
+        # Lấy default config
         default_config = Config.model_construct()
 
-        # 对比当前配置和默认配置，找出用户修改的字段
+        # So sánh config hiện tại và default config, tìm các field đã được user chỉnh sửa
         user_modified = {}
         for field_name in self.model_fields.keys():
-            # 跳过 exclude=True 的字段
+            # Bỏ qua các field có exclude=True
             field_info = self.model_fields[field_name]
             if field_info.exclude:
                 continue
@@ -255,11 +255,11 @@ class Config(BaseModel):
             current_value = getattr(self, field_name)
             default_value = getattr(default_config, field_name)
 
-            # 如果值不同，说明用户修改了
+            # Nếu giá trị khác nhau, nghĩa là user đã chỉnh sửa
             if current_value != default_value:
                 user_modified[field_name] = current_value
 
-        # 写入 TOML 文件
+        # Ghi vào TOML file
         try:
             with open(self._config_file, "wb") as f:
                 tomli_w.dump(user_modified, f)
@@ -268,7 +268,7 @@ class Config(BaseModel):
             logger.error(f"Failed to save config to {self._config_file}: {e}")
 
     def dump_config(self) -> dict[str, Any]:
-        """导出配置为字典（用于 API 返回）"""
+        """Export config thành dictionary (dùng cho API response)"""
         config_dict = self.model_dump(
             exclude={
                 "model_names",
@@ -279,20 +279,20 @@ class Config(BaseModel):
             }
         )
 
-        # 添加模型信息（转换为字典格式供前端使用）
+        # Thêm thông tin model (chuyển đổi sang dict format cho frontend)
         config_dict["model_names"] = {provider: info.model_dump() for provider, info in self.model_names.items()}
         config_dict["embed_model_names"] = {
             model_id: info.model_dump() for model_id, info in self.embed_model_names.items()
         }
         config_dict["reranker_names"] = {model_id: info.model_dump() for model_id, info in self.reranker_names.items()}
 
-        # 添加运行时状态信息
+        # Thêm runtime state info
         config_dict["model_provider_status"] = self.model_provider_status
         config_dict["valuable_model_provider"] = self.valuable_model_provider
 
         fields_info = {}
         for field_name, field_info in Config.model_fields.items():
-            if not field_info.exclude:  # 排除内部字段
+            if not field_info.exclude:  # Bỏ qua internal fields
                 fields_info[field_name] = {
                     "des": field_info.description,
                     "default": field_info.default,
@@ -306,7 +306,7 @@ class Config(BaseModel):
         return config_dict
 
     def get_model_choices(self) -> list[str]:
-        """获取所有可用的聊天模型列表"""
+        """Lấy danh sách tất cả chat models khả dụng"""
         choices = []
         for provider, info in self.model_names.items():
             if self.model_provider_status.get(provider, False):
@@ -315,29 +315,29 @@ class Config(BaseModel):
         return choices
 
     def get_embed_model_choices(self) -> list[str]:
-        """获取所有可用的嵌入模型列表"""
+        """Lấy danh sách tất cả embedding models khả dụng"""
         return list(self.embed_model_names.keys())
 
     def get_reranker_choices(self) -> list[str]:
-        """获取所有可用的重排序模型列表"""
+        """Lấy danh sách tất cả reranker models khả dụng"""
         return list(self.reranker_names.keys())
 
     # ============================================================
-    # 兼容旧代码的方法
+    # Các phương thức tương thích với code cũ
     # ============================================================
 
     def __getitem__(self, key: str) -> Any:
-        """支持字典式访问 config[key]"""
+        """Hỗ trợ truy cập kiểu dict config[key]"""
         logger.warning("Using deprecated dict-style access for Config. Please use attribute access instead.")
         return getattr(self, key, None)
 
     def __setitem__(self, key: str, value: Any):
-        """支持字典式赋值 config[key] = value"""
+        """Hỗ trợ gán kiểu dict config[key] = value"""
         logger.warning("Using deprecated dict-style assignment for Config. Please use attribute access instead.")
         setattr(self, key, value)
 
     def update(self, other: dict):
-        """批量更新配置（兼容旧代码）"""
+        """Cập nhật config hàng loạt (tương thích code cũ)"""
         for key, value in other.items():
             if hasattr(self, key):
                 setattr(self, key, value)
@@ -345,10 +345,10 @@ class Config(BaseModel):
                 logger.warning(f"Unknown config key: {key}")
 
     def _save_models_to_file(self, provider_name: str = None):
-        """保存模型配置到主配置文件
+        """Lưu model config vào main config file
 
         Args:
-            provider_name: 如果提供，只保存特定provider的修改；否则保存所有model_names
+            provider_name: Nếu cung cấp, chỉ lưu các chỉnh sửa của provider cụ thể; nếu không thì lưu tất cả model_names
         """
         if not self._config_file:
             logger.warning("Config file path not set")
@@ -357,33 +357,33 @@ class Config(BaseModel):
         logger.info(f"Saving models config to {self._config_file}")
 
         try:
-            # 读取现有配置
+            # Đọc config hiện có
             user_config = {}
             if self._config_file.exists():
                 with open(self._config_file, "rb") as f:
                     user_config = tomli.load(f)
 
-            # 初始化 model_names 配置（如果不存在）
+            # Khởi tạo model_names config (nếu chưa tồn tại)
             if "model_names" not in user_config:
                 user_config["model_names"] = {}
 
             if provider_name:
-                # 只保存特定 provider 的修改
+                # Chỉ lưu các chỉnh sửa của provider cụ thể
                 if provider_name in self.model_names:
                     user_config["model_names"][provider_name] = self.model_names[provider_name].model_dump()
-                    # 记录具体修改的 provider
+                    # Ghi lại provider cụ thể đã được chỉnh sửa
                     self._modified_providers.add(provider_name)
                     logger.info(f"Saved models config for provider: {provider_name}")
             else:
-                # 保存所有 model_names
+                # Lưu tất cả model_names
                 user_config["model_names"] = {
                     provider: info.model_dump() for provider, info in self.model_names.items()
                 }
-                # 记录整个 model_names 字段的修改
+                # Ghi lại toàn bộ field model_names đã được chỉnh sửa
                 self._user_modified_fields.add("model_names")
                 logger.info("Saved all models config")
 
-            # 写入配置文件
+            # Ghi vào config file
             with open(self._config_file, "wb") as f:
                 tomli_w.dump(user_config, f)
             logger.info(f"Models config saved to {self._config_file}")
@@ -391,41 +391,41 @@ class Config(BaseModel):
             logger.error(f"Failed to save models config to {self._config_file}: {e}")
 
     # ============================================================
-    # 自定义供应商管理方法
+    # Các phương thức quản lý custom providers
     # ============================================================
 
     def add_custom_provider(self, provider_id: str, provider_data: dict) -> bool:
-        """添加自定义供应商
+        """Thêm custom provider
 
         Args:
-            provider_id: 供应商唯一标识符
-            provider_data: 供应商配置数据
+            provider_id: Unique identifier của provider
+            provider_data: Dữ liệu cấu hình provider
 
         Returns:
-            是否添加成功
+            Có thêm thành công không
         """
         try:
-            # 处理环境变量，移除 ${} 包裹
+            # Xử lý environment variable, loại bỏ ${} wrapper
             if "env" in provider_data and provider_data["env"]:
                 env_value = provider_data["env"]
                 if isinstance(env_value, str) and env_value.startswith("${") and env_value.endswith("}"):
                     provider_data["env"] = env_value[2:-1]
 
-            # 确保标记为自定义供应商
+            # Đảm bảo đánh dấu là custom provider
             provider_data["custom"] = True
 
-            # 检查供应商ID是否已存在（无论是内置还是自定义）
+            # Kiểm tra xem provider ID đã tồn tại chưa (dù là built-in hay custom)
             if provider_id in self.model_names:
                 logger.error(f"Provider ID already exists: {provider_id}")
                 return False
 
-            # 添加到配置中
+            # Thêm vào config
             self.model_names[provider_id] = ChatModelProvider(**provider_data)
 
-            # 保存到自定义供应商配置文件
+            # Lưu vào custom provider config file
             self._save_custom_providers()
 
-            # 重新处理环境变量
+            # Xử lý lại environment variables
             self._handle_environment()
 
             logger.info(f"Added custom provider: {provider_id}")
@@ -436,23 +436,23 @@ class Config(BaseModel):
             return False
 
     def update_custom_provider(self, provider_id: str, provider_data: dict) -> bool:
-        """更新自定义供应商
+        """Cập nhật custom provider
 
         Args:
-            provider_id: 供应商唯一标识符
-            provider_data: 新的供应商配置数据
+            provider_id: Unique identifier của provider
+            provider_data: Dữ liệu cấu hình provider mới
 
         Returns:
-            是否更新成功
+            Có cập nhật thành công không
         """
         try:
-            # 处理环境变量，移除 ${} 包裹
+            # Xử lý environment variable, loại bỏ ${} wrapper
             if "env" in provider_data and provider_data["env"]:
                 env_value = provider_data["env"]
                 if isinstance(env_value, str) and env_value.startswith("${") and env_value.endswith("}"):
                     provider_data["env"] = env_value[2:-1]
 
-            # 检查供应商是否存在且为自定义供应商
+            # Kiểm tra xem provider có tồn tại và là custom provider không
             if provider_id not in self.model_names:
                 logger.error(f"Provider not found: {provider_id}")
                 return False
@@ -461,16 +461,16 @@ class Config(BaseModel):
                 logger.error(f"Cannot update non-custom provider: {provider_id}")
                 return False
 
-            # 确保保持自定义供应商标记
+            # Đảm bảo giữ nguyên custom provider flag
             provider_data["custom"] = True
 
-            # 更新供应商配置
+            # Cập nhật provider config
             self.model_names[provider_id] = ChatModelProvider(**provider_data)
 
-            # 保存到自定义供应商配置文件
+            # Lưu vào custom provider config file
             self._save_custom_providers()
 
-            # 重新处理环境变量
+            # Xử lý lại environment variables
             self._handle_environment()
 
             logger.info(f"Updated custom provider: {provider_id}")
@@ -481,16 +481,16 @@ class Config(BaseModel):
             return False
 
     def delete_custom_provider(self, provider_id: str) -> bool:
-        """删除自定义供应商
+        """Xóa custom provider
 
         Args:
-            provider_id: 供应商唯一标识符
+            provider_id: Unique identifier của provider
 
         Returns:
-            是否删除成功
+            Có xóa thành công không
         """
         try:
-            # 检查供应商是否存在且为自定义供应商
+            # Kiểm tra xem provider có tồn tại và là custom provider không
             if provider_id not in self.model_names:
                 logger.error(f"Provider not found: {provider_id}")
                 return False
@@ -499,13 +499,13 @@ class Config(BaseModel):
                 logger.error(f"Cannot delete non-custom provider: {provider_id}")
                 return False
 
-            # 从配置中删除
+            # Xóa khỏi config
             del self.model_names[provider_id]
 
-            # 保存到自定义供应商配置文件
+            # Lưu vào custom provider config file
             self._save_custom_providers()
 
-            # 重新处理环境变量
+            # Xử lý lại environment variables
             self._handle_environment()
 
             logger.info(f"Deleted custom provider: {provider_id}")
@@ -516,15 +516,15 @@ class Config(BaseModel):
             return False
 
     def get_custom_providers(self) -> dict[str, ChatModelProvider]:
-        """获取所有自定义供应商
+        """Lấy tất cả custom providers
 
         Returns:
-            自定义供应商字典
+            Dictionary các custom providers
         """
         return {k: v for k, v in self.model_names.items() if v.custom}
 
     def _save_custom_providers(self):
-        """保存自定义供应商到独立配置文件"""
+        """Lưu custom providers vào config file riêng"""
         if not self._config_file:
             logger.warning("Config file path not set")
             return
@@ -532,20 +532,20 @@ class Config(BaseModel):
         custom_config_file = self._config_file.parent / "custom_providers.toml"
 
         try:
-            # 获取所有自定义供应商
+            # Lấy tất cả custom providers
             custom_providers = self.get_custom_providers()
 
-            # 创建配置数据
+            # Tạo config data
             custom_config = {}
             if custom_providers:
                 custom_config["model_names"] = {
                     provider: info.model_dump() for provider, info in custom_providers.items()
                 }
 
-            # 确保目录存在
+            # Đảm bảo thư mục tồn tại
             custom_config_file.parent.mkdir(parents=True, exist_ok=True)
 
-            # 写入配置文件
+            # Ghi vào config file
             with open(custom_config_file, "wb") as f:
                 tomli_w.dump(custom_config, f)
 
@@ -555,5 +555,5 @@ class Config(BaseModel):
             logger.error(f"Failed to save custom providers to {custom_config_file}: {e}")
 
 
-# 全局配置实例
+# Global config instance
 config = Config()

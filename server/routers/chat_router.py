@@ -3,7 +3,7 @@ import json
 import traceback
 import uuid
 
-from fastapi import APIRouter, Body, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Body, Depends, HTTPException, UploadFile, File, Request
 from fastapi.responses import StreamingResponse
 from langchain.messages import AIMessageChunk, HumanMessage
 from langgraph.types import Command
@@ -15,6 +15,7 @@ from src.storage.conversation import ConversationManager
 from src.storage.db.manager import db_manager
 from server.routers.auth_router import get_admin_user
 from server.utils.auth_middleware import get_db, get_required_user
+from server.utils.auth_utils import AuthUtils
 from src import executor
 from src import config as conf
 from src.agents import agent_manager
@@ -31,7 +32,7 @@ from src.utils.logging_config import logger
 from src.utils.image_processor import process_uploaded_image
 
 
-# 图片上传响应模型
+# Model phản hồi upload ảnh
 class ImageUploadResponse(BaseModel):
     success: bool
     image_content: str | None = None
@@ -47,57 +48,48 @@ class ImageUploadResponse(BaseModel):
 chat = APIRouter(prefix="/chat", tags=["chat"])
 
 # =============================================================================
-# > === 智能体管理分组 ===
+# > === Nhóm quản lý Agent ===
 # =============================================================================
 
 
 @chat.get("/default_agent")
 async def get_default_agent(current_user: User = Depends(get_required_user)):
-    """获取默认智能体ID（需要登录）"""
-    try:
-        default_agent_id = conf.default_agent_id
-        # 如果没有设置默认智能体，尝试获取第一个可用的智能体
-        if not default_agent_id:
-            agents = await agent_manager.get_agents_info()
-            if agents:
-                default_agent_id = agents[0].get("id", "")
+    """Lấy ID agent mặc định (cần đăng nhập)"""
+    default_agent_id = conf.default_agent_id
+    # Nếu chưa thiết lập agent mặc định, thử lấy agent khả dụng đầu tiên
+    if not default_agent_id:
+        agents = await agent_manager.get_agents_info()
+        if agents:
+            default_agent_id = agents[0].get("id", "")
 
-        return {"default_agent_id": default_agent_id}
-    except Exception as e:
-        logger.error(f"获取默认智能体出错: {e}")
-        raise HTTPException(status_code=500, detail=f"获取默认智能体出错: {str(e)}")
+    return {"default_agent_id": default_agent_id}
 
 
 @chat.post("/set_default_agent")
 async def set_default_agent(request_data: dict = Body(...), current_user=Depends(get_admin_user)):
-    """设置默认智能体ID (仅管理员)"""
-    try:
-        agent_id = request_data.get("agent_id")
-        if not agent_id:
-            raise HTTPException(status_code=422, detail="缺少必需的 agent_id 字段")
+    """Thiết lập ID agent mặc định (chỉ quản trị viên)"""
+    agent_id = request_data.get("agent_id")
+    if not agent_id:
+        raise HTTPException(status_code=422, detail="Thiếu trường agent_id bắt buộc")
 
-        # 验证智能体是否存在
-        agents = await agent_manager.get_agents_info()
-        agent_ids = [agent.get("id", "") for agent in agents]
+    # Xác thực agent có tồn tại không
+    agents = await agent_manager.get_agents_info()
+    agent_ids = [agent.get("id", "") for agent in agents]
 
-        if agent_id not in agent_ids:
-            raise HTTPException(status_code=404, detail=f"智能体 {agent_id} 不存在")
+    if agent_id not in agent_ids:
+        raise HTTPException(status_code=404, detail=f"Agent {agent_id} không tồn tại")
 
-        # 设置默认智能体ID
-        conf.default_agent_id = agent_id
-        # 保存配置
-        conf.save()
+    # Thiết lập ID agent mặc định
+    conf.default_agent_id = agent_id
+    # Lưu cấu hình
+    conf.save()
 
-        return {"success": True, "default_agent_id": agent_id}
-    except HTTPException as he:
-        raise he
-    except Exception as e:
-        logger.error(f"设置默认智能体出错: {e}")
-        raise HTTPException(status_code=500, detail=f"设置默认智能体出错: {str(e)}")
+    return {"success": True, "default_agent_id": agent_id}
+
 
 
 # =============================================================================
-# > === 对话分组 ===
+# > === Nhóm đối thoại ===
 # =============================================================================
 
 
@@ -131,17 +123,17 @@ def _extract_agent_state(values: dict) -> dict:
 
 
 def _get_existing_message_ids(conv_mgr, thread_id):
-    """获取已保存的消息ID集合"""
+    """Lấy tập hợp ID tin nhắn đã lưu"""
     existing_messages = conv_mgr.get_messages_by_thread_id(thread_id)
     return {msg.extra_metadata["id"] for msg in existing_messages if msg.extra_metadata and "id" in msg.extra_metadata}
 
 
 async def _save_ai_message(conv_mgr, thread_id, msg_dict):
-    """保存AI消息和相关的工具调用"""
+    """Lưu tin nhắn AI và các lời gọi công cụ liên quan"""
     content = msg_dict.get("content", "")
     tool_calls_data = msg_dict.get("tool_calls", [])
 
-    # 保存AI消息
+    # Lưu tin nhắn AI
     ai_msg = conv_mgr.add_message_by_thread_id(
         thread_id=thread_id,
         role="assistant",
@@ -150,7 +142,7 @@ async def _save_ai_message(conv_mgr, thread_id, msg_dict):
         extra_metadata=msg_dict,
     )
 
-    # 保存工具调用
+    # Lưu các lời gọi công cụ
     if tool_calls_data:
         logger.debug(f"Saving {len(tool_calls_data)} tool calls from AI message")
         for tc in tool_calls_data:
@@ -166,7 +158,7 @@ async def _save_ai_message(conv_mgr, thread_id, msg_dict):
 
 
 def _save_tool_message(conv_mgr, msg_dict):
-    """保存工具执行结果"""
+    """Lưu kết quả thực thi công cụ"""
     tool_call_id = msg_dict.get("tool_call_id")
     content = msg_dict.get("content", "")
     name = msg_dict.get("name", "")
@@ -174,13 +166,13 @@ def _save_tool_message(conv_mgr, msg_dict):
     if not tool_call_id:
         return
 
-    # 确保tool_output是字符串类型
+    # Đảm bảo tool_output là kiểu string
     if isinstance(content, list):
         tool_output = json.dumps(content) if content else ""
     else:
         tool_output = str(content)
 
-    # 更新工具调用结果
+    # Cập nhật kết quả lời gọi công cụ
     updated_tc = conv_mgr.update_tool_call_output(
         langgraph_tool_call_id=tool_call_id,
         tool_output=tool_output,
@@ -196,7 +188,7 @@ def _save_tool_message(conv_mgr, msg_dict):
 def _require_user_conversation(conv_mgr: ConversationManager, thread_id: str, user_id: str) -> Conversation:
     conversation = conv_mgr.get_conversation_by_thread_id(thread_id)
     if not conversation or conversation.user_id != str(user_id) or conversation.status == "deleted":
-        raise HTTPException(status_code=404, detail="对话线程不存在")
+        raise HTTPException(status_code=404, detail="Conversation thread không tồn tại")
     return conversation
 
 
@@ -214,24 +206,24 @@ def _serialize_attachment(record: dict) -> dict:
 
 async def save_partial_message(conv_mgr, thread_id, full_msg=None, error_message=None, error_type="interrupted"):
     """
-    统一保存AI消息到数据库的函数
+    Hàm lưu tin nhắn AI vào database một cách thống nhất
 
     Args:
-        conv_mgr: 对话管理器
-        thread_id: 线程ID
-        full_msg: 完整的AI消息对象（可选）
-        error_message: 纯错误消息文本（当full_msg为空时使用）
-        error_type: 错误类型标识
+        conv_mgr: Quản lý đối thoại
+        thread_id: ID luồng
+        full_msg: Đối tượng tin nhắn AI đầy đủ (tùy chọn)
+        error_message: Văn bản thông báo lỗi thuần (dùng khi full_msg rỗng)
+        error_type: Nhận dạng loại lỗi
     """
     try:
         if full_msg:
-            # 保存部分生成的AI消息
+            # Lưu tin nhắn AI đã tạo một phần
             msg_dict = full_msg.model_dump() if hasattr(full_msg, "model_dump") else {}
             content = full_msg.content if hasattr(full_msg, "content") else str(full_msg)
             extra_metadata = msg_dict | {"error_type": error_type}
         else:
-            # 保存纯错误消息
-            content = error_message or f"发生错误: {error_type}"
+            # Lưu tin nhắn lỗi thuần
+            content = error_message or f"Đã xảy ra lỗi: {error_type}"
             extra_metadata = {"error_type": error_type, "is_error": True}
 
         saved_msg = conv_mgr.add_message_by_thread_id(
@@ -258,8 +250,8 @@ async def save_messages_from_langgraph_state(
     config_dict,
 ):
     """
-    从 LangGraph state 中读取完整消息并保存到数据库
-    这样可以获得完整的 tool_calls 参数
+    Đọc tin nhắn đầy đủ từ LangGraph state và lưu vào database
+    Cách này có thể lấy được tham số tool_calls đầy đủ
     """
     try:
         messages = await _get_langgraph_messages(agent_instance, config_dict)
@@ -294,52 +286,52 @@ async def save_messages_from_langgraph_state(
 
 
 async def check_and_handle_interrupts(agent, langgraph_config, make_chunk, meta, thread_id):
-    """检查并处理 LangGraph 中断状态，发送人工审批请求到前端"""
+    """Kiểm tra và xử lý trạng thái ngắt LangGraph, gửi yêu cầu phê duyệt thủ công đến frontend"""
     try:
-        # 获取 agent 的 graph 对象
+        # Lấy đối tượng graph của agent
         graph = await agent.get_graph()
 
-        # 获取当前状态，检查是否有中断
+        # Lấy trạng thái hiện tại, kiểm tra xem có ngắt không
         state = await graph.aget_state(langgraph_config)
 
         if not state or not state.values:
             logger.debug("No state found when checking for interrupts")
             return
 
-        # 检查是否有中断信息
-        # LangGraph 中断信息通常在 state.tasks 或 __interrupt__ 字段中
+        # Kiểm tra xem có thông tin ngắt không
+        # Thông tin ngắt LangGraph thường ở trong state.tasks hoặc trường __interrupt__
         interrupt_info = None
 
-        # 方法1: 检查 state.tasks 中的中断
+        # Phương pháp 1: Kiểm tra ngắt trong state.tasks
         if hasattr(state, "tasks") and state.tasks:
             for task in state.tasks:
                 if hasattr(task, "interrupts") and task.interrupts:
-                    interrupt_info = task.interrupts[0]  # 取第一个中断
+                    interrupt_info = task.interrupts[0]  # Lấy ngắt đầu tiên
                     break
 
-        # 方法2: 检查 state.values 中的 __interrupt__ 字段
+        # Phương pháp 2: Kiểm tra trường __interrupt__ trong state.values
         if not interrupt_info and state.values:
             interrupt_data = state.values.get("__interrupt__")
             if interrupt_data and isinstance(interrupt_data, list) and len(interrupt_data) > 0:
                 interrupt_info = interrupt_data[0]
 
-        # 方法3: 检查 state.next 字段，如果指向中断节点
+        # Phương pháp 3: Kiểm tra trường state.next, nếu trỏ đến nút ngắt
         if not interrupt_info and hasattr(state, "next") and state.next:
-            # 如果 next 指向某个需要审批的节点，可能需要额外处理
+            # Nếu next trỏ đến nút cần phê duyệt, có thể cần xử lý thêm
             logger.debug(f"State next nodes: {state.next}")
 
         if interrupt_info:
             logger.info(f"Human approval interrupt detected: {interrupt_info}")
 
-            # 提取中断信息
-            question = "是否批准以下操作？"
-            operation = "需要人工审批的操作"
+            # Trích xuất thông tin ngắt
+            question = "Bạn có phê duyệt thao tác sau không?"
+            operation = "Thao tác cần phê duyệt thủ công"
 
             if isinstance(interrupt_info, dict):
                 question = interrupt_info.get("question", question)
                 operation = interrupt_info.get("operation", operation)
             elif isinstance(interrupt_info, (list, tuple)) and len(interrupt_info) > 0:
-                # 有些情况下中断信息可能是元组形式
+                # Trong một số trường hợp thông tin ngắt có thể ở dạng tuple
                 first_interrupt = interrupt_info[0]
                 if isinstance(first_interrupt, dict):
                     question = first_interrupt.get("question", question)
@@ -349,7 +341,7 @@ async def check_and_handle_interrupts(agent, langgraph_config, make_chunk, meta,
             else:
                 operation = str(interrupt_info)
 
-            # 发送人工审批请求到前端
+            # Gửi yêu cầu phê duyệt thủ công đến frontend
             logger.info(f"Sending human approval request - question: {question}, operation: {operation}")
 
             yield make_chunk(
@@ -364,7 +356,7 @@ async def check_and_handle_interrupts(agent, langgraph_config, make_chunk, meta,
     except Exception as e:
         logger.error(f"Error checking for interrupts: {e}")
         logger.error(traceback.format_exc())
-        # 不抛出异常，避免影响主流程
+        # Không ném exception, tránh ảnh hưởng đến luồng chính
 
 
 # =============================================================================
@@ -372,10 +364,10 @@ async def check_and_handle_interrupts(agent, langgraph_config, make_chunk, meta,
 
 @chat.post("/call")
 async def call(query: str = Body(...), meta: dict = Body(None), current_user: User = Depends(get_required_user)):
-    """调用模型进行简单问答（需要登录）"""
+    """Gọi model để thực hiện hỏi đáp đơn giản (cần đăng nhập)"""
     meta = meta or {}
 
-    # 确保 request_id 存在
+    # Đảm bảo request_id tồn tại
     if "request_id" not in meta or not meta.get("request_id"):
         meta["request_id"] = str(uuid.uuid4())
 
@@ -397,7 +389,7 @@ async def call(query: str = Body(...), meta: dict = Body(None), current_user: Us
 
 @chat.get("/agent")
 async def get_agent(current_user: User = Depends(get_required_user)):
-    """获取所有可用智能体的基本信息（需要登录）"""
+    """Lấy thông tin cơ bản của tất cả các agent khả dụng (cần đăng nhập)"""
     agents_info = await agent_manager.get_agents_info()
 
     # Return agents with basic information (without configurable_items for performance)
@@ -408,7 +400,7 @@ async def get_agent(current_user: User = Depends(get_required_user)):
             "description": agent_info.get("description", ""),
             "examples": agent_info.get("examples", []),
             "has_checkpointer": agent_info.get("has_checkpointer", False),
-            "capabilities": agent_info.get("capabilities", []),  # 智能体能力列表
+            "capabilities": agent_info.get("capabilities", []),  # Danh sách khả năng của agent
         }
         for agent_info in agents_info
     ]
@@ -418,13 +410,13 @@ async def get_agent(current_user: User = Depends(get_required_user)):
 
 @chat.get("/agent/{agent_id}")
 async def get_single_agent(agent_id: str, current_user: User = Depends(get_required_user)):
-    """获取指定智能体的完整信息（包含配置选项）（需要登录）"""
+    """Lấy thông tin đầy đủ của agent được chỉ định (bao gồm các tùy chọn cấu hình) (cần đăng nhập)"""
     try:
-        # 检查智能体是否存在
+        # Kiểm tra agent có tồn tại không
         if not (agent := agent_manager.get_agent(agent_id)):
-            raise HTTPException(status_code=404, detail=f"智能体 {agent_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Agent {agent_id} không tồn tại")
 
-        # 获取智能体的完整信息（包含 configurable_items）
+        # Lấy thông tin đầy đủ của agent (bao gồm configurable_items)
         agent_info = await agent.get_info()
 
         return {
@@ -440,13 +432,14 @@ async def get_single_agent(agent_id: str, current_user: User = Depends(get_requi
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"获取智能体 {agent_id} 信息出错: {e}")
-        raise HTTPException(status_code=500, detail=f"获取智能体信息出错: {str(e)}")
+        logger.error(f"Lỗi khi lấy thông tin agent {agent_id}: {e}")
+        raise HTTPException(status_code=500, detail=f"Lỗi khi lấy thông tin agent: {str(e)}")
 
 
 @chat.post("/agent/{agent_id}")
 async def chat_agent(
     agent_id: str,
+    request: Request,
     query: str = Body(...),
     config: dict = Body({}),
     meta: dict = Body({}),
@@ -454,16 +447,27 @@ async def chat_agent(
     current_user: User = Depends(get_required_user),
     db: Session = Depends(get_db),
 ):
-    """使用特定智能体进行对话（需要登录）"""
+    """Sử dụng agent cụ thể để đối thoại (cần đăng nhập)"""
     start_time = asyncio.get_event_loop().time()
 
     logger.info(f"agent_id: {agent_id}, query: {query}, config: {config}, meta: {meta}")
     logger.info(f"image_content present: {image_content is not None}")
+    
+    # Verify agent access permission (for agent tokens)
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header.split("Bearer ")[1]
+        if not AuthUtils.verify_agent_access(token, agent_id):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Token không có quyền truy cập agent {agent_id}"
+            )
+
     if image_content:
         logger.info(f"image_content length: {len(image_content)}")
         logger.info(f"image_content preview: {image_content[:50]}...")
 
-    # 确保 request_id 存在
+    # Đảm bảo request_id tồn tại
     if "request_id" not in meta or not meta.get("request_id"):
         meta["request_id"] = str(uuid.uuid4())
 
@@ -478,7 +482,7 @@ async def chat_agent(
         }
     )
 
-    # 将meta和thread_id整合到config中
+    # Tích hợp meta và thread_id vào config
     def make_chunk(content=None, **kwargs):
         return (
             json.dumps(
@@ -488,9 +492,9 @@ async def chat_agent(
         )
 
     async def stream_messages():
-        # 构建多模态消息
+        # Xây dựng tin nhắn đa phương thức
         if image_content:
-            # 多模态消息格式
+            # Định dạng tin nhắn đa phương thức
             human_message = HumanMessage(
                 content=[
                     {"type": "text", "text": query},
@@ -499,14 +503,14 @@ async def chat_agent(
             )
             message_type = "multimodal_image"
         else:
-            # 普通文本消息
+            # Tin nhắn văn bản thông thường
             human_message = HumanMessage(content=query)
             message_type = "text"
 
-        # 代表服务端已经收到了请求，发送前端友好的消息格式
+        # Đại diện cho việc server đã nhận được request, gửi định dạng tin nhắn thân thiện với frontend
         init_msg = {"role": "user", "content": query, "type": "human"}
 
-        # 如果有图片，添加图片相关信息
+        # Nếu có ảnh, thêm thông tin liên quan đến ảnh
         if image_content:
             init_msg["message_type"] = "multimodal_image"
             init_msg["image_content"] = image_content
@@ -517,7 +521,7 @@ async def chat_agent(
 
         # Input guard
         if conf.enable_content_guard and await content_guard.check(query):
-            yield make_chunk(status="error", message="输入内容包含敏感词", meta=meta)
+            yield make_chunk(status="error", message="Nội dung đầu vào chứa từ nhạy cảm", meta=meta)
             return
 
         try:
@@ -529,7 +533,7 @@ async def chat_agent(
 
         messages = [human_message]
 
-        # 构造运行时配置，如果没有thread_id则生成一个
+        # Tạo cấu hình runtime, nếu không có thread_id thì tạo một cái mới
         user_id = str(current_user.id)
         thread_id = config.get("thread_id")
         input_context = {"user_id": user_id, "thread_id": thread_id}
@@ -573,7 +577,7 @@ async def chat_agent(
                         logger.warning("Sensitive content detected in stream")
                         await save_partial_message(conv_manager, thread_id, full_msg, "content_guard_blocked")
                         meta["time_cost"] = asyncio.get_event_loop().time() - start_time
-                        yield make_chunk(status="interrupted", message="检测到敏感内容，已中断输出", meta=meta)
+                        yield make_chunk(status="interrupted", message="Phát hiện nội dung nhạy cảm, đã ngắt đầu ra", meta=meta)
                         return
 
                     yield make_chunk(content=msg.content, msg=msg.model_dump(), metadata=metadata, status="loading")
@@ -600,7 +604,7 @@ async def chat_agent(
                 logger.warning("Sensitive content detected in final message")
                 await save_partial_message(conv_manager, thread_id, full_msg, "content_guard_blocked")
                 meta["time_cost"] = asyncio.get_event_loop().time() - start_time
-                yield make_chunk(status="interrupted", message="检测到敏感内容，已中断输出", meta=meta)
+                yield make_chunk(status="interrupted", message="Phát hiện nội dung nhạy cảm, đã ngắt output", meta=meta)
                 return
 
             # After streaming finished, check for interrupts and save messages
@@ -631,10 +635,10 @@ async def chat_agent(
             )
 
         except (asyncio.CancelledError, ConnectionError) as e:
-            # 客户端主动中断连接，检查中断并保存已生成的部分内容
+            # Client chủ động ngắt kết nối, kiểm tra ngắt và lưu nội dung đã tạo một phần
             logger.warning(f"Client disconnected, cancelling stream: {e}")
 
-            # 保存中断消息到数据库
+            # Lưu tin nhắn ngắt vào database
             new_db = db_manager.get_session()
             try:
                 new_conv_manager = ConversationManager(new_db)
@@ -642,14 +646,14 @@ async def chat_agent(
                     new_conv_manager,
                     thread_id,
                     full_msg=full_msg,
-                    error_message="对话已中断" if not full_msg else None,
+                    error_message="Đối thoại đã bị ngắt" if not full_msg else None,
                     error_type="interrupted",
                 )
             finally:
                 new_db.close()
 
-            # 通知前端中断（可能发送不到，但用于一致性）
-            yield make_chunk(status="interrupted", message="对话已中断", meta=meta)
+            # Thông báo frontend về việc ngắt (có thể không gửi được, nhưng để đảm bảo tính nhất quán)
+            yield make_chunk(status="interrupted", message="Đối thoại đã bị ngắt", meta=meta)
 
         except Exception as e:
             logger.error(f"Error streaming messages: {e}, {traceback.format_exc()}")
@@ -657,7 +661,7 @@ async def chat_agent(
             error_msg = f"Error streaming messages: {e}"
             error_type = "unexpected_error"
 
-            # 保存错误消息到数据库
+            # Lưu error message vào database
             new_db = db_manager.get_session()
             try:
                 new_conv_manager = ConversationManager(new_db)
@@ -677,20 +681,20 @@ async def chat_agent(
 
 
 # =============================================================================
-# > === 模型管理分组 ===
+# > === Nhóm quản lý model ===
 # =============================================================================
 
 
 @chat.get("/models")
 async def get_chat_models(model_provider: str, current_user: User = Depends(get_admin_user)):
-    """获取指定模型提供商的模型列表（需要登录）"""
+    """Lấy danh sách model của provider được chỉ định (cần đăng nhập)"""
     model = select_model(model_provider=model_provider)
     return {"models": model.get_models()}
 
 
 @chat.post("/models/update")
 async def update_chat_models(model_provider: str, model_names: list[str], current_user=Depends(get_admin_user)):
-    """更新指定模型提供商的模型列表 (仅管理员)"""
+    """Cập nhật danh sách model của provider được chỉ định (chỉ admin)"""
     conf.model_names[model_provider].models = model_names
     conf._save_models_to_file(model_provider)
     return {"models": conf.model_names[model_provider].models}
@@ -698,10 +702,10 @@ async def update_chat_models(model_provider: str, model_names: list[str], curren
 
 @chat.get("/tools")
 async def get_tools(agent_id: str, current_user: User = Depends(get_required_user)):
-    """获取所有可用工具（需要登录）"""
-    # 获取Agent实例和配置类
+    """Lấy tất cả các tool có sẵn (cần đăng nhập)"""
+    # Lấy instance Agent và class config
     if not (agent := agent_manager.get_agent(agent_id)):
-        raise HTTPException(status_code=404, detail=f"智能体 {agent_id} 不存在")
+        raise HTTPException(status_code=404, detail=f"Agent {agent_id} không tồn tại")
 
     if hasattr(agent, "get_tools") and callable(agent.get_tools):
         if asyncio.iscoroutinefunction(agent.get_tools):
@@ -723,7 +727,7 @@ async def resume_agent_chat(
     current_user: User = Depends(get_required_user),
     db: Session = Depends(get_db),
 ):
-    """恢复被人工审批中断的对话（需要登录）"""
+    """Khôi phục conversation bị gián đoạn bởi human approval (cần đăng nhập)"""
     start_time = asyncio.get_event_loop().time()
     logger.info(f"Resuming agent_id: {agent_id}, thread_id: {thread_id}, approved: {approved}")
 
@@ -737,7 +741,7 @@ async def resume_agent_chat(
         meta["request_id"] = str(uuid.uuid4())
 
     async def stream_resume():
-        # 定义resume专用的make_chunk函数，与主聊天端点保持一致
+        # Định nghĩa hàm make_chunk dành cho resume, giữ nhất quán với chat endpoint chính
         def make_resume_chunk(content=None, **kwargs):
             return (
                 json.dumps(
@@ -756,27 +760,27 @@ async def resume_agent_chat(
             )
             return
 
-        # 发送init状态块，与主聊天端点保持一致
+        # Gửi init status chunk, giữ nhất quán với chat endpoint chính
         init_msg = {"type": "system", "content": f"Resume with approved: {approved}"}
         yield make_resume_chunk(status="init", meta=meta, msg=init_msg)
 
-        # 使用 Command(resume=approved) 恢复执行
+        # Sử dụng Command(resume=approved) để khôi phục thực thi
         resume_command = Command(resume=approved)
         graph = await agent.get_graph()
 
-        # 加载 context（包含 tools, model 等配置）
+        # Tải context (chứa tools, model và các config khác)
         input_context = {"user_id": str(current_user.id), "thread_id": thread_id}
         context = agent.context_schema.from_file(module_name=agent.module_name, input_context=input_context)
         logger.debug(f"Resume with context: {context}")
 
-        # 创建流式数据源
+        # Tạo stream data source
         stream_source = graph.astream(
             resume_command, context=context, config={"configurable": input_context}, stream_mode="messages"
         )
 
         try:
             async for msg, metadata in stream_source:
-                # 确保msg有正确的ID结构
+                # Đảm bảo msg có cấu trúc ID đúng
                 msg_dict = msg.model_dump()
                 if "id" not in msg_dict:
                     msg_dict["id"] = str(uuid.uuid4())
@@ -788,7 +792,7 @@ async def resume_agent_chat(
             meta["time_cost"] = asyncio.get_event_loop().time() - start_time
             yield make_resume_chunk(status="finished", meta=meta)
 
-            # 保存消息到数据库
+            # Lưu message vào database
             langgraph_config = {"configurable": input_context}
             conv_manager = ConversationManager(db)
             await save_messages_from_langgraph_state(
@@ -799,26 +803,26 @@ async def resume_agent_chat(
             )
 
         except (asyncio.CancelledError, ConnectionError) as e:
-            # 客户端主动中断连接
+            # Client chủ động ngắt kết nối
             logger.warning(f"Client disconnected during resume: {e}")
 
-            # 保存中断消息到数据库
+            # Lưu message ngắt vào database
             new_db = db_manager.get_session()
             try:
                 new_conv_manager = ConversationManager(new_db)
                 await save_partial_message(
-                    new_conv_manager, thread_id, error_message="对话恢复已中断", error_type="resume_interrupted"
+                    new_conv_manager, thread_id, error_message="Khôi phục conversation đã bị ngắt", error_type="resume_interrupted"
                 )
             finally:
                 new_db.close()
 
-            yield make_resume_chunk(status="interrupted", message="对话恢复已中断", meta=meta)
+            yield make_resume_chunk(status="interrupted", message="Khôi phục conversation đã bị ngắt", meta=meta)
 
         except Exception as e:
-            # 处理其他异常
+            # Xử lý các exception khác
             logger.error(f"Error during resume: {e}, {traceback.format_exc()}")
 
-            # 保存错误消息到数据库
+            # Lưu thông báo lỗi vào database
             new_db = db_manager.get_session()
             try:
                 new_conv_manager = ConversationManager(new_db)
@@ -835,34 +839,34 @@ async def resume_agent_chat(
 
 @chat.post("/agent/{agent_id}/config")
 async def save_agent_config(agent_id: str, config: dict = Body(...), current_user: User = Depends(get_required_user)):
-    """保存智能体配置到YAML文件（需要登录）"""
+    """Lưu cấu hình agent vào file YAML (cần đăng nhập)"""
     try:
-        # 获取Agent实例和配置类
+        # Lấy instance Agent và class config
         if not (agent := agent_manager.get_agent(agent_id)):
-            raise HTTPException(status_code=404, detail=f"智能体 {agent_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Agent {agent_id} không tồn tại")
 
-        # 使用配置类的save_to_file方法保存配置
+        # Sử dụng phương thức save_to_file của class config để lưu cấu hình
         result = agent.context_schema.save_to_file(config, agent.module_name)
 
         if result:
-            return {"success": True, "message": f"智能体 {agent.name} 配置已保存"}
+            return {"success": True, "message": f"Cấu hình agent {agent.name} đã được lưu"}
         else:
-            raise HTTPException(status_code=500, detail="保存智能体配置失败")
+            raise HTTPException(status_code=500, detail="Lưu cấu hình agent thất bại")
 
     except Exception as e:
-        logger.error(f"保存智能体配置出错: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"保存智能体配置出错: {str(e)}")
+        logger.error(f"Lỗi khi lưu cấu hình agent: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lỗi khi lưu cấu hình agent: {str(e)}")
 
 
 @chat.get("/agent/{agent_id}/history")
 async def get_agent_history(
     agent_id: str, thread_id: str, current_user: User = Depends(get_required_user), db: Session = Depends(get_db)
 ):
-    """获取智能体历史消息（需要登录）- NEW STORAGE ONLY"""
+    """Lấy lịch sử message của agent (cần đăng nhập) - CHỈ NEW STORAGE"""
     try:
-        # 获取Agent实例验证
+        # Lấy instance Agent để xác thực
         if not agent_manager.get_agent(agent_id):
-            raise HTTPException(status_code=404, detail=f"智能体 {agent_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Agent {agent_id} không tồn tại")
 
         # Use new storage system ONLY
         conv_manager = ConversationManager(db)
@@ -880,8 +884,8 @@ async def get_agent_history(
                 "content": msg.content,
                 "created_at": msg.created_at.isoformat() if msg.created_at else None,
                 "error_type": msg.extra_metadata.get("error_type") if msg.extra_metadata else None,
-                "message_type": msg.message_type,  # 添加消息类型字段
-                "image_content": msg.image_content,  # 添加图片内容字段
+                "message_type": msg.message_type,  # Thêm trường loại message
+                "image_content": msg.image_content,  # Thêm trường nội dung hình ảnh
             }
 
             # Add tool calls if present (for AI messages)
@@ -905,8 +909,8 @@ async def get_agent_history(
         return {"history": history}
 
     except Exception as e:
-        logger.error(f"获取智能体历史消息出错: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"获取智能体历史消息出错: {str(e)}")
+        logger.error(f"Lỗi khi lấy lịch sử message của agent: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lỗi khi lấy lịch sử message của agent: {str(e)}")
 
 
 @chat.get("/agent/{agent_id}/state")
@@ -918,7 +922,7 @@ async def get_agent_state(
 ):
     try:
         if not agent_manager.get_agent(agent_id):
-            raise HTTPException(status_code=404, detail=f"智能体 {agent_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Agent {agent_id} không tồn tại")
 
         conv_manager = ConversationManager(db)
         _require_user_conversation(conv_manager, thread_id, str(current_user.id))
@@ -933,28 +937,28 @@ async def get_agent_state(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"获取AgentState出错: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"获取AgentState出错: {str(e)}")
+        logger.error(f"Lỗi khi lấy AgentState: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lỗi khi lấy AgentState: {str(e)}")
 
 
 @chat.get("/agent/{agent_id}/config")
 async def get_agent_config(agent_id: str, current_user: User = Depends(get_required_user)):
-    """从YAML文件加载智能体配置（需要登录）"""
+    """Tải cấu hình agent từ file YAML (cần đăng nhập)"""
     try:
-        # 检查智能体是否存在
+        # Kiểm tra agent có tồn tại không
         if not (agent := agent_manager.get_agent(agent_id)):
-            raise HTTPException(status_code=404, detail=f"智能体 {agent_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Agent {agent_id} không tồn tại")
 
         config = await agent.get_config()
         logger.debug(f"config: {config}, ContextClass: {agent.context_schema=}")
         return {"success": True, "config": config}
 
     except Exception as e:
-        logger.error(f"加载智能体配置出错: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"加载智能体配置出错: {str(e)}")
+        logger.error(f"Lỗi khi tải cấu hình agent: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lỗi khi tải cấu hình agent: {str(e)}")
 
 
-# ==================== 线程管理 API ====================
+# ==================== API quản lý thread ====================
 
 
 class ThreadCreate(BaseModel):
@@ -993,7 +997,7 @@ class AttachmentListResponse(BaseModel):
 
 
 # =============================================================================
-# > === 会话管理分组 ===
+# > === Nhóm quản lý conversation ===
 # =============================================================================
 
 
@@ -1001,16 +1005,16 @@ class AttachmentListResponse(BaseModel):
 async def create_thread(
     thread: ThreadCreate, db: Session = Depends(get_db), current_user: User = Depends(get_required_user)
 ):
-    """创建新对话线程 (使用新存储系统)"""
+    """Tạo conversation thread mới (sử dụng hệ thống lưu trữ mới)"""
     thread_id = str(uuid.uuid4())
     logger.debug(f"thread.agent_id: {thread.agent_id}")
 
-    # Create conversation using new storage system
+    # Tạo conversation sử dụng hệ thống lưu trữ mới
     conv_manager = ConversationManager(db)
     conversation = conv_manager.create_conversation(
         user_id=str(current_user.id),
         agent_id=thread.agent_id,
-        title=thread.title or "新的对话",
+        title=thread.title or "Conversation mới",
         thread_id=thread_id,
         metadata=thread.metadata,
     )
@@ -1029,8 +1033,8 @@ async def create_thread(
 
 @chat.get("/threads", response_model=list[ThreadResponse])
 async def list_threads(agent_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_required_user)):
-    """获取用户的所有对话线程 (使用新存储系统)"""
-    assert agent_id, "agent_id 不能为空"
+    """Lấy tất cả conversation thread của user (sử dụng hệ thống lưu trữ mới)"""
+    assert agent_id, "agent_id không được để trống"
 
     logger.debug(f"agent_id: {agent_id}")
 
@@ -1057,21 +1061,21 @@ async def list_threads(agent_id: str, db: Session = Depends(get_db), current_use
 
 @chat.delete("/thread/{thread_id}")
 async def delete_thread(thread_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_required_user)):
-    """删除对话线程 (使用新存储系统)"""
-    # Use new storage system
+    """Xóa conversation thread (sử dụng hệ thống lưu trữ mới)"""
+    # Sử dụng hệ thống lưu trữ mới
     conv_manager = ConversationManager(db)
     conversation = conv_manager.get_conversation_by_thread_id(thread_id)
 
     if not conversation or conversation.user_id != str(current_user.id):
-        raise HTTPException(status_code=404, detail="对话线程不存在")
+        raise HTTPException(status_code=404, detail="Conversation thread không tồn tại")
 
     # Soft delete
     success = conv_manager.delete_conversation(thread_id, soft_delete=True)
 
     if not success:
-        raise HTTPException(status_code=500, detail="删除失败")
+        raise HTTPException(status_code=500, detail="Xóa thất bại")
 
-    return {"message": "删除成功"}
+    return {"message": "Xóa thành công"}
 
 
 class ThreadUpdate(BaseModel):
@@ -1085,22 +1089,22 @@ async def update_thread(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_required_user),
 ):
-    """更新对话线程信息 (使用新存储系统)"""
-    # Use new storage system
+    """Cập nhật thông tin conversation thread (sử dụng hệ thống lưu trữ mới)"""
+    # Sử dụng hệ thống lưu trữ mới
     conv_manager = ConversationManager(db)
     conversation = conv_manager.get_conversation_by_thread_id(thread_id)
 
     if not conversation or conversation.user_id != str(current_user.id) or conversation.status == "deleted":
-        raise HTTPException(status_code=404, detail="对话线程不存在")
+        raise HTTPException(status_code=404, detail="Conversation thread không tồn tại")
 
-    # Update conversation
+    # Cập nhật conversation
     updated_conv = conv_manager.update_conversation(
         thread_id=thread_id,
         title=thread_update.title,
     )
 
     if not updated_conv:
-        raise HTTPException(status_code=500, detail="更新失败")
+        raise HTTPException(status_code=500, detail="Cập nhật thất bại")
 
     return {
         "id": updated_conv.thread_id,
@@ -1119,7 +1123,7 @@ async def upload_thread_attachment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_required_user),
 ):
-    """上传并解析附件为 Markdown，附加到指定对话线程。"""
+    """Upload và parse attachment thành Markdown, đính kèm vào conversation thread được chỉ định."""
     conv_manager = ConversationManager(db)
     conversation = _require_user_conversation(conv_manager, thread_id, str(current_user.id))
 
@@ -1128,8 +1132,8 @@ async def upload_thread_attachment(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
-        logger.error(f"附件解析失败: {exc}")
-        raise HTTPException(status_code=500, detail="附件解析失败，请稍后重试") from exc
+        logger.error(f"Parse attachment thất bại: {exc}")
+        raise HTTPException(status_code=500, detail="Parse attachment thất bại, vui lòng thử lại sau") from exc
 
     attachment_record = {
         "file_id": conversion.file_id,
@@ -1152,7 +1156,7 @@ async def list_thread_attachments(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_required_user),
 ):
-    """列出当前对话线程的所有附件元信息。"""
+    """Liệt kê tất cả metadata của attachment trong conversation thread hiện tại."""
     conv_manager = ConversationManager(db)
     conversation = _require_user_conversation(conv_manager, thread_id, str(current_user.id))
     attachments = conv_manager.get_attachments(conversation.id)
@@ -1172,17 +1176,17 @@ async def delete_thread_attachment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_required_user),
 ):
-    """移除指定附件。"""
+    """Xóa attachment được chỉ định."""
     conv_manager = ConversationManager(db)
     conversation = _require_user_conversation(conv_manager, thread_id, str(current_user.id))
     removed = conv_manager.remove_attachment(conversation.id, file_id)
     if not removed:
-        raise HTTPException(status_code=404, detail="附件不存在或已被删除")
-    return {"message": "附件已删除"}
+        raise HTTPException(status_code=404, detail="Attachment không tồn tại hoặc đã bị xóa")
+    return {"message": "Attachment đã được xóa"}
 
 
 # =============================================================================
-# > === 消息反馈分组 ===
+# > === Nhóm feedback message ===
 # =============================================================================
 
 
@@ -1291,38 +1295,38 @@ async def get_message_feedback(
 
 
 # =============================================================================
-# > === 多模态图片支持分组 ===
+# > === Nhóm hỗ trợ hình ảnh đa phương thức ===
 # =============================================================================
 
 
 @chat.post("/image/upload", response_model=ImageUploadResponse)
 async def upload_image(file: UploadFile = File(...), current_user: User = Depends(get_required_user)):
     """
-    上传并处理图片，返回base64编码的图片数据
+    Upload và xử lý hình ảnh, trả về dữ liệu hình ảnh được encode base64
     """
     try:
-        # 验证文件类型
+        # Xác thực loại file
         if not file.content_type or not file.content_type.startswith("image/"):
-            raise HTTPException(status_code=400, detail="只支持图片文件上传")
+            raise HTTPException(status_code=400, detail="Chỉ hỗ trợ upload file hình ảnh")
 
-        # 读取文件内容
+        # Đọc nội dung file
         image_data = await file.read()
 
-        # 检查文件大小（10MB限制，超过后会压缩到5MB）
+        # Kiểm tra kích thước file (giới hạn 10MB, vượt quá sẽ nén xuống 5MB)
         if len(image_data) > 10 * 1024 * 1024:
-            raise HTTPException(status_code=400, detail="图片文件过大，请上传小于10MB的图片")
+            raise HTTPException(status_code=400, detail="File hình ảnh quá lớn, vui lòng upload hình ảnh nhỏ hơn 10MB")
 
-        # 处理图片
+        # Xử lý hình ảnh
         result = process_uploaded_image(image_data, file.filename)
 
         if not result["success"]:
-            raise HTTPException(status_code=400, detail=f"图片处理失败: {result['error']}")
+            raise HTTPException(status_code=400, detail=f"Xử lý hình ảnh thất bại: {result['error']}")
 
         logger.info(
-            f"用户 {current_user.id} 成功上传图片: {file.filename}, "
-            f"尺寸: {result['width']}x{result['height']}, "
-            f"格式: {result['format']}, "
-            f"大小: {result['size_bytes']} bytes"
+            f"User {current_user.id} đã upload hình ảnh thành công: {file.filename}, "
+            f"Kích thước: {result['width']}x{result['height']}, "
+            f"Định dạng: {result['format']}, "
+            f"Size: {result['size_bytes']} bytes"
         )
 
         return ImageUploadResponse(**result)
@@ -1330,5 +1334,5 @@ async def upload_image(file: UploadFile = File(...), current_user: User = Depend
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"图片上传处理失败: {str(e)}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"图片处理失败: {str(e)}")
+        logger.error(f"Xử lý upload hình ảnh thất bại: {str(e)}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Xử lý hình ảnh thất bại: {str(e)}")

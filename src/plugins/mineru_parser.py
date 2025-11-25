@@ -1,7 +1,7 @@
 """
-MinerU 文档解析器
+MinerU document parser
 
-使用 MinerU 服务进行文档版面分析和内容提取
+Sử dụng service MinerU để phân tích layout và trích xuất nội dung document
 """
 
 import os
@@ -15,7 +15,7 @@ from src.utils import logger
 
 
 class MinerUParser(BaseDocumentProcessor):
-    """MinerU 文档解析器 - 使用 HTTP API 进行文档理解和解析"""
+    """MinerU document parser - Sử dụng HTTP API để hiểu và parse document"""
 
     def __init__(self, server_url: str | None = None):
         self.server_url = server_url or os.getenv("MINERU_API_URI") or "http://localhost:30001"
@@ -25,26 +25,26 @@ class MinerUParser(BaseDocumentProcessor):
         return "mineru_ocr"
 
     def get_supported_extensions(self) -> list[str]:
-        """MinerU 支持 PDF 和多种图像格式"""
+        """MinerU hỗ trợ PDF và nhiều định dạng hình ảnh"""
         return [".pdf", ".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif"]
 
     def check_health(self) -> dict:
-        """检查 MinerU 服务健康状态"""
+        """Kiểm tra trạng thái sức khỏe của service MinerU"""
         try:
-            # 尝试访问 OpenAPI JSON 端点来检查服务是否可用
+            # Thử truy cập endpoint OpenAPI JSON để kiểm tra service có khả dụng không
             health_url = f"{self.server_url}/openapi.json"
             response = requests.get(health_url, timeout=5)
 
             if response.status_code == 200:
                 try:
                     openapi_data = response.json()
-                    # 检查是否包含 file_parse 端点
+                    # Kiểm tra xem có chứa endpoint file_parse không
                     has_file_parse = "/file_parse" in openapi_data.get("paths", {})
 
                     if has_file_parse:
                         return {
                             "status": "healthy",
-                            "message": "MinerU 服务运行正常",
+                            "message": "Service MinerU đang chạy bình thường",
                             "details": {
                                 "server_url": self.server_url,
                                 "api_version": openapi_data.get("info", {}).get("version", "unknown"),
@@ -53,82 +53,82 @@ class MinerUParser(BaseDocumentProcessor):
                     else:
                         return {
                             "status": "unhealthy",
-                            "message": "MinerU 服务缺少必要的端点",
+                            "message": "Service MinerU thiếu endpoint cần thiết",
                             "details": {"server_url": self.server_url},
                         }
                 except Exception as e:
                     return {
                         "status": "unhealthy",
-                        "message": f"MinerU 响应格式错误: {str(e)}",
+                        "message": f"Định dạng phản hồi MinerU sai: {str(e)}",
                         "details": {"server_url": self.server_url},
                     }
             else:
                 return {
                     "status": "unhealthy",
-                    "message": f"MinerU 服务响应异常: {response.status_code}",
+                    "message": f"Service MinerU phản hồi bất thường: {response.status_code}",
                     "details": {"server_url": self.server_url},
                 }
 
         except requests.exceptions.ConnectionError:
             return {
                 "status": "unavailable",
-                "message": "MinerU 服务无法连接,请检查服务是否启动",
+                "message": "Không thể kết nối service MinerU, vui lòng kiểm tra service đã khởi động chưa",
                 "details": {"server_url": self.server_url},
             }
         except requests.exceptions.Timeout:
             return {
                 "status": "timeout",
-                "message": "MinerU 服务连接超时",
+                "message": "Kết nối service MinerU timeout",
                 "details": {"server_url": self.server_url},
             }
         except Exception as e:
             return {
                 "status": "error",
-                "message": f"MinerU 健康检查失败: {str(e)}",
+                "message": f"Kiểm tra sức khỏe MinerU thất bại: {str(e)}",
                 "details": {"server_url": self.server_url, "error": str(e)},
             }
 
     def process_file(self, file_path: str, params: dict | None = None) -> str:
         """
-        使用 MinerU 处理文档
+        Xử lý document bằng MinerU
 
         Args:
-            file_path: 文件路径
-            params: 处理参数
-                - lang_list: 语言列表 (默认: ["ch"])
-                - backend: 后端类型 (默认: "pipeline", 支持 "vlm-*" 系列)
-                - parse_method: 解析方法 (默认: "auto")
-                - start_page_id: 起始页码 (默认: 0)
-                - end_page_id: 结束页码 (默认: 99999)
-                - formula_enable: 启用公式解析 (默认: True)
-                - table_enable: 启用表格解析 (默认: True)
-                - server_url: VLM 服务器地址 (vlm-http-client 时需要)
+            file_path: Đường dẫn file
+            params: Tham số xử lý
+                - lang_list: Danh sách ngôn ngữ (mặc định: ["ch"])
+                - backend: Loại backend (mặc định: "pipeline", hỗ trợ series "vlm-*")
+                - parse_method: Phương pháp parse (mặc định: "auto")
+                - start_page_id: Số trang bắt đầu (mặc định: 0)
+                - end_page_id: Số trang kết thúc (mặc định: 99999)
+                - formula_enable: Bật parse công thức (mặc định: True)
+                - table_enable: Bật parse bảng (mặc định: True)
+                - server_url: Địa chỉ VLM server (cần khi dùng vlm-http-client)
 
         Returns:
-            str: 提取的 Markdown 文本
+            str: Văn bản Markdown được trích xuất
         """
         if not os.path.exists(file_path):
-            raise DocumentParserException(f"文件不存在: {file_path}", self.get_service_name(), "file_not_found")
+            raise DocumentParserException(f"File không tồn tại: {file_path}", self.get_service_name(), "file_not_found")
 
         file_ext = Path(file_path).suffix.lower()
         if not self.supports_file_type(file_ext):
             raise DocumentParserException(
-                f"不支持的文件类型: {file_ext}", self.get_service_name(), "unsupported_file_type"
+                f"Loại file không được hỗ trợ: {file_ext}", self.get_service_name(), "unsupported_file_type"
             )
 
-        # 解析参数
+        # Parse tham số
         params = params or {}
 
-        # 构建请求数据 - 只保留核心参数
+        # Xây dựng dữ liệu request - chỉ giữ các tham số core
         data = {
             "lang_list": params.get("lang_list", ["ch"]),
             "backend": params.get("backend", "vlm-http-client"),
             "parse_method": params.get("parse_method", "auto"),
-            # 固定返回 markdown 格式
+            # Cố định trả về định dạng markdown
             "return_md": True,
         }
 
-        # vlm-http-client 后端需要 server_url
+        # Backend vlm-http-client cần server_url
         if data["backend"] == "vlm-http-client":
             data["server_url"] = params.get("server_url")
 
@@ -136,24 +136,24 @@ class MinerUParser(BaseDocumentProcessor):
             start_time = time.time()
 
             logger.info(
-                f"MinerU 开始处理: {os.path.basename(file_path)} (backend={data['backend']}, lang={data['lang_list']})"
+                f"MinerU bắt đầu xử lý: {os.path.basename(file_path)} (backend={data['backend']}, lang={data['lang_list']})"
             )
 
-            # 打开文件并发送请求
+            # Mở file và gửi request
             with open(file_path, "rb") as f:
                 files = {"files": (os.path.basename(file_path), f, "application/octet-stream")}
 
-                # 发送 POST 请求
+                # Gửi POST request
                 response = requests.post(
                     self.parse_endpoint,
                     files=files,
                     data=data,
-                    timeout=300,  # 5分钟超时
+                    timeout=300,  # Timeout 5 phút
                 )
 
-            # 检查响应状态
+            # Kiểm tra trạng thái phản hồi
             if response.status_code != 200:
-                error_detail = "未知错误"
+                error_detail = "Lỗi không xác định"
                 try:
                     error_data = response.json()
                     error_detail = error_data.get("detail", str(error_data))
@@ -161,41 +161,41 @@ class MinerUParser(BaseDocumentProcessor):
                     error_detail = response.text or f"HTTP {response.status_code}"
 
                 raise DocumentParserException(
-                    f"MinerU 处理失败: {error_detail}",
+                    f"MinerU xử lý thất bại: {error_detail}",
                     self.get_service_name(),
                     f"http_{response.status_code}",
                 )
 
-            # 解析响应
+            # Parse phản hồi
             try:
                 result = response.json()
 
-                # 简化响应处理 - 专注于获取 markdown 内容
+                # Đơn giản hóa xử lý phản hồi - tập trung vào lấy nội dung markdown
                 if isinstance(result, dict) and "results" in result:
                     file_result = list(result["results"].values())[0]
                     text = file_result.get("md") or file_result.get("markdown") or file_result.get("md_content", "")
                 else:
-                    # 降级处理
+                    # Xử lý fallback
                     text = str(result) if result else ""
 
                 if not text:
-                    logger.error(f"MinerU 未返回任何文本内容: {str(result)[:500]}")
+                    logger.error(f"MinerU không trả về nội dung văn bản nào: {str(result)[:500]}")
                     raise DocumentParserException(
-                        "MinerU 未返回任何文本内容",
+                        "MinerU không trả về nội dung văn bản nào",
                         self.get_service_name(),
                         "no_content",
                     )
 
                 processing_time = time.time() - start_time
                 logger.info(
-                    f"MinerU 处理成功: {os.path.basename(file_path)} - {len(text)} 字符 ({processing_time:.2f}s)"
+                    f"MinerU xử lý thành công: {os.path.basename(file_path)} - {len(text)} ký tự ({processing_time:.2f}s)"
                 )
 
                 return text
 
             except Exception as e:
                 raise DocumentParserException(
-                    f"MinerU 响应解析失败: {str(e)}",
+                    f"Parse phản hồi MinerU thất bại: {str(e)}",
                     self.get_service_name(),
                     "response_parse_error",
                 )
@@ -203,14 +203,14 @@ class MinerUParser(BaseDocumentProcessor):
         except DocumentParserException:
             raise
         except requests.exceptions.Timeout:
-            error_msg = f"MinerU 处理超时 ({time.time() - start_time:.2f}s)"
+            error_msg = f"MinerU xử lý timeout ({time.time() - start_time:.2f}s)"
             logger.error(error_msg)
             raise DocumentParserException(error_msg, self.get_service_name(), "timeout")
         except requests.exceptions.ConnectionError:
-            error_msg = "MinerU 连接失败,请检查服务是否运行"
+            error_msg = "Kết nối MinerU thất bại, vui lòng kiểm tra service có đang chạy không"
             logger.error(error_msg)
             raise DocumentParserException(error_msg, self.get_service_name(), "connection_error")
         except Exception as e:
-            error_msg = f"MinerU 处理失败: {str(e)}"
+            error_msg = f"MinerU xử lý thất bại: {str(e)}"
             logger.error(f"{error_msg} ({time.time() - start_time:.2f}s)")
             raise DocumentParserException(error_msg, self.get_service_name(), "processing_failed")

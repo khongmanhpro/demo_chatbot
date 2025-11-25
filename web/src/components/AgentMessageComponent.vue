@@ -1,6 +1,6 @@
 <template>
   <div v-if="message.message_type === 'multimodal_image' && message.image_content" class="message-image">
-    <img :src="`data:image/jpeg;base64,${message.image_content}`" alt="用户上传的图片" />
+    <img :src="`data:image/jpeg;base64,${message.image_content}`" alt="Ảnh người dùng tải lên" />
   </div>
   <div class="message-box" :class="[message.type, customClasses]">
     <!-- 用户消息 -->
@@ -15,7 +15,7 @@
           <template #expandIcon="{ isActive }">
             <caret-right-outlined :rotate="isActive ? 90 : 0" />
           </template>
-          <a-collapse-panel key="show" :header="message.status=='reasoning' ? '正在思考...' : '推理过程'" class="reasoning-header">
+          <a-collapse-panel key="show" :header="message.status=='reasoning' ? 'Đang suy nghĩ...' : 'Quá trình suy luận'" class="reasoning-header">
             <p class="reasoning-content">{{ parsedData.reasoning_content }}</p>
           </a-collapse-panel>
         </a-collapse>
@@ -34,9 +34,9 @@
 
       <!-- 错误提示块 -->
       <div v-if="message.error_type" class="error-hint">
-        <span v-if="message.error_type === 'interrupted'">回答生成已中断</span>
-        <span v-else-if="message.error_type === 'unexpect'">生成过程中出现异常</span>
-        <span v-else-if="message.error_type === 'content_guard_blocked'">检测到敏感内容，已中断输出</span>
+        <span v-if="message.error_type === 'interrupted'">Quá trình trả lời đã bị ngắt</span>
+        <span v-else-if="message.error_type === 'unexpect'">Xảy ra lỗi trong quá trình tạo</span>
+        <span v-else-if="message.error_type === 'content_guard_blocked'">Phát hiện nội dung nhạy cảm, đã ngắt đầu ra</span>
       </div>
 
       <div v-if="validToolCalls && validToolCalls.length > 0" class="tool-calls-container">
@@ -44,22 +44,22 @@
           <div v-if="toolCall" class="tool-call-display" :class="{ 'is-collapsed': !expandedToolCalls.has(toolCall.id) }">
             <div class="tool-header" @click="toggleToolCall(toolCall.id)">
               <span v-if="toolCall.status === 'success' || toolCall.tool_call_result">
-                <span><CircleCheckBig size="16" class="tool-loader tool-success" /></span> &nbsp; 工具 <span class="tool-name">{{ getToolNameByToolCall(toolCall) }}</span> 执行完成
+                <span><CircleCheckBig size="16" class="tool-loader tool-success" /></span> &nbsp; Công cụ <span class="tool-name">{{ getToolNameByToolCall(toolCall) }}</span> thực thi thành công
               </span>
               <span v-else-if="toolCall.status === 'error'">
-                <span><CircleCheckBig size="16" class="tool-loader tool-error" /></span> &nbsp; 工具 <span class="tool-name">{{ getToolNameByToolCall(toolCall) }}</span> 执行失败
+                <span><CircleCheckBig size="16" class="tool-loader tool-error" /></span> &nbsp; Công cụ <span class="tool-name">{{ getToolNameByToolCall(toolCall) }}</span> thực thi thất bại
                 <span v-if="toolCall.error_message">（{{ toolCall.error_message }}）</span>
               </span>
               <span v-else>
                 <span><Loader size="16" class="tool-loader rotate tool-loading" /></span> &nbsp;
-                <span>正在调用工具: </span>
+                <span>Đang gọi công cụ: </span>
                 <span class="tool-name">{{ getToolNameByToolCall(toolCall) }}</span>
               </span>
             </div>
             <div class="tool-content" v-show="expandedToolCalls.has(toolCall.id)">
               <div class="tool-params" v-if="toolCall.args || toolCall.function?.arguments">
                 <div class="tool-params-content">
-                  <strong>参数:</strong>
+                  <strong>Tham số:</strong>
                   <span v-if="getFormattedToolArgs(toolCall)">{{ getFormattedToolArgs(toolCall) }}</span>
                   <span v-else>{{ toolCall.args || toolCall.function?.arguments }}</span>
                 </div>
@@ -78,8 +78,8 @@
       </div>
 
       <div v-if="message.isStoppedByUser" class="retry-hint">
-        你停止生成了本次回答
-        <span class="retry-link" @click="emit('retryStoppedMessage', message.id)">重新编辑问题</span>
+        Bạn đã dừng tạo câu trả lời này
+        <span class="retry-link" @click="emit('retryStoppedMessage', message.id)">Chỉnh sửa lại câu hỏi</span>
       </div>
 
 

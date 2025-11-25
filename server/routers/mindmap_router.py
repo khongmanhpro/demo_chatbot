@@ -1,10 +1,10 @@
 """
-思维导图路由模块
+Mindmap router module
 
-提供思维导图相关的API接口，包括：
-- 获取知识库文件列表
-- AI生成思维导图
-- 保存和加载思维导图配置
+Cung cấp các API interface liên quan đến mindmap, bao gồm:
+- Lấy danh sách file knowledge base
+- AI tạo mindmap
+- Lưu và tải cấu hình mindmap
 """
 
 import json
@@ -23,84 +23,84 @@ mindmap = APIRouter(prefix="/mindmap", tags=["mindmap"])
 
 
 # =============================================================================
-# === 获取知识库文件列表 ===
+# === Lấy danh sách file knowledge base ===
 # =============================================================================
-MINDMAP_SYSTEM_PROMPT = """你是一个专业的知识整理助手。
+MINDMAP_SYSTEM_PROMPT = """Bạn là một trợ lý chuyên nghiệp trong việc tổ chức kiến thức.
 
-你的任务是分析用户提供的文件列表，生成一个层次分明的思维导图结构。
+Nhiệm vụ của bạn là phân tích danh sách file mà người dùng cung cấp, tạo ra một cấu trúc mindmap có phân cấp rõ ràng.
 
-**核心规则：每个文件名只能出现一次！不允许重复！**
+**Quy tắc cốt lõi: Mỗi tên file chỉ được xuất hiện một lần! Không được lặp lại!**
 
-要求：
-1. 思维导图要有清晰的层级结构（2-4层）
-2. 根节点是知识库名称
-3. 第一层是主要分类（如：技术文档、规章制度、数据资源等）
-4. 第二层是子分类
-5. **叶子节点必须是具体的文件名称**
-6. **每个文件名在整个思维导图中只能出现一次，不得重复！**
-7. 如果一个文件可能属于多个分类，只选择最合适的一个分类放置
-8. 使用合适的emoji图标增强可读性
-9. 返回JSON格式，遵循以下结构：
+Yêu cầu:
+1. Mindmap phải có cấu trúc phân cấp rõ ràng (2-4 tầng)
+2. Node gốc là tên knowledge base
+3. Tầng đầu tiên là các phân loại chính (ví dụ: tài liệu kỹ thuật, quy định, tài nguyên dữ liệu, v.v.)
+4. Tầng thứ hai là các phân loại con
+5. **Các node lá phải là tên file cụ thể**
+6. **Mỗi tên file trong toàn bộ mindmap chỉ được xuất hiện một lần, không được lặp lại!**
+7. Nếu một file có thể thuộc nhiều phân loại, chỉ chọn một phân loại phù hợp nhất để đặt
+8. Sử dụng emoji phù hợp để tăng khả năng đọc
+9. Trả về định dạng JSON, tuân theo cấu trúc sau:
 
 ```json
 {
-  "content": "知识库名称",
+  "content": "Tên knowledge base",
   "children": [
     {
-      "content": "🎯 主分类1",
+      "content": "🎯 Phân loại chính 1",
       "children": [
         {
-          "content": "子分类1.1",
+          "content": "Phân loại con 1.1",
           "children": [
-            {"content": "文件名1.txt", "children": []},
-            {"content": "文件名2.pdf", "children": []}
+            {"content": "Tên file 1.txt", "children": []},
+            {"content": "Tên file 2.pdf", "children": []}
           ]
         }
       ]
     },
     {
-      "content": "💻 主分类2",
+      "content": "💻 Phân loại chính 2",
       "children": [
-        {"content": "文件名3.docx", "children": []},
-        {"content": "文件名4.md", "children": []}
+        {"content": "Tên file 3.docx", "children": []},
+        {"content": "Tên file 4.md", "children": []}
       ]
     }
   ]
 }
 ```
 
-**重要约束：**
-- 每个文件名在整个JSON中只能出现一次
-- 不要按多个维度分类导致文件重复
-- 选择最主要、最合适的分类维度
-- 每个叶子节点的children必须是空数组[]
-- 分类名称要简洁明了
-- 使用emoji增强视觉效果
+**Ràng buộc quan trọng:**
+- Mỗi tên file trong toàn bộ JSON chỉ được xuất hiện một lần
+- Không phân loại theo nhiều chiều dẫn đến file bị lặp lại
+- Chọn chiều phân loại chính và phù hợp nhất
+- children của mỗi node lá phải là mảng rỗng []
+- Tên phân loại phải ngắn gọn, rõ ràng
+- Sử dụng emoji để tăng hiệu ứng trực quan
 """
 
 
 @mindmap.get("/databases/{db_id}/files")
 async def get_database_files(db_id: str, current_user: User = Depends(get_admin_user)):
     """
-    获取指定知识库的所有文件列表
+    Lấy danh sách tất cả các file của knowledge base được chỉ định
 
     Args:
-        db_id: 知识库ID
+        db_id: ID knowledge base
 
     Returns:
-        文件列表信息
+        Thông tin danh sách file
     """
     try:
-        # 获取知识库详细信息
+        # Lấy thông tin chi tiết knowledge base
         db_info = knowledge_base.get_database_info(db_id)
 
         if not db_info:
-            raise HTTPException(status_code=404, detail=f"知识库 {db_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Knowledge base {db_id} không tồn tại")
 
-        # 提取文件信息
+        # Trích xuất thông tin file
         files = db_info.get("files", {})
 
-        # 转换为列表格式
+        # Chuyển đổi sang định dạng danh sách
         file_list = []
         for file_id, file_info in files.items():
             file_list.append(
@@ -124,57 +124,57 @@ async def get_database_files(db_id: str, current_user: User = Depends(get_admin_
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"获取知识库文件列表失败: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"获取文件列表失败: {str(e)}")
+        logger.error(f"Lấy danh sách file knowledge base thất bại: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lấy danh sách file thất bại: {str(e)}")
 
 
 # =============================================================================
-# === AI生成思维导图 ===
+# === AI tạo mindmap ===
 # =============================================================================
 
 
 @mindmap.post("/generate")
 async def generate_mindmap(
-    db_id: str = Body(..., description="知识库ID"),
-    file_ids: list[str] = Body(default=[], description="选择的文件ID列表"),
-    user_prompt: str = Body(default="", description="用户自定义提示词"),
+    db_id: str = Body(..., description="Knowledge base ID"),
+    file_ids: list[str] = Body(default=[], description="Danh sách file ID được chọn"),
+    user_prompt: str = Body(default="", description="Prompt tùy chỉnh của người dùng"),
     current_user: User = Depends(get_admin_user),
 ):
     """
-    使用AI分析知识库文件，生成思维导图结构
+    Sử dụng AI phân tích file knowledge base, tạo cấu trúc mindmap
 
     Args:
-        db_id: 知识库ID
-        file_ids: 选择的文件ID列表（为空则使用所有文件）
-        user_prompt: 用户自定义提示词
+        db_id: ID knowledge base
+        file_ids: Danh sách file ID được chọn (rỗng thì sử dụng tất cả file)
+        user_prompt: Prompt tùy chỉnh của người dùng
 
     Returns:
-        Markmap格式的思维导图数据
+        Dữ liệu mindmap định dạng Markmap
     """
     try:
-        # 获取知识库信息
+        # Lấy thông tin knowledge base
         db_info = knowledge_base.get_database_info(db_id)
 
         if not db_info:
-            raise HTTPException(status_code=404, detail=f"知识库 {db_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Knowledge base {db_id} không tồn tại")
 
-        db_name = db_info.get("name", "知识库")
+        db_name = db_info.get("name", "Knowledge base")
         all_files = db_info.get("files", {})
 
-        # 如果没有指定文件，则使用所有文件
+        # Nếu không chỉ định file, sử dụng tất cả file
         if not file_ids:
             file_ids = list(all_files.keys())
 
         if not file_ids:
-            raise HTTPException(status_code=400, detail="知识库中没有文件")
+            raise HTTPException(status_code=400, detail="Knowledge base không có file")
 
-        # 限制文件数量不超过100个，如果超过则选择前100个
+        # Giới hạn số lượng file không quá 20, nếu vượt quá thì chọn 20 file đầu tiên
         if len(file_ids) > 20:
             original_count = len(file_ids)
             file_ids = file_ids[:20]
-            logger.info(f"文件数量超过限制，已从{original_count}个文件中选择前20个文件生成思维导图")
+            logger.info(f"Số lượng file vượt quá giới hạn, đã chọn 20 file đầu tiên từ {original_count} file để tạo mindmap")
 
-        # 收集文件信息
+        # Thu thập thông tin file
         files_info = []
         for file_id in file_ids:
             if file_id in all_files:
@@ -187,43 +187,43 @@ async def generate_mindmap(
                 )
 
         if not files_info:
-            raise HTTPException(status_code=400, detail="选择的文件不存在")
+            raise HTTPException(status_code=400, detail="Các file được chọn không tồn tại")
 
-        # 构建AI提示词
+        # Xây dựng prompt cho AI
         system_prompt = MINDMAP_SYSTEM_PROMPT
 
-        # 构建用户消息
+        # Xây dựng tin nhắn người dùng
         files_text = "\n".join([f"- {f['filename']} ({f['type']})" for f in files_info])
 
-        user_message = textwrap.dedent(f"""请为知识库"{db_name}"生成思维导图结构。
+        user_message = textwrap.dedent(f"""Hãy tạo cấu trúc mindmap cho knowledge base "{db_name}".
 
-            文件列表（共{len(files_info)}个文件）：
+            Danh sách file (tổng cộng {len(files_info)} file):
             {files_text}
 
-            {f"用户补充说明：{user_prompt}" if user_prompt else ""}
+            {f"Bổ sung từ người dùng: {user_prompt}" if user_prompt else ""}
 
-            **重要提醒：**
-            1. 这个知识库共有{len(files_info)}个文件
-            2. 每个文件名只能在思维导图中出现一次
-            3. 不要让同一个文件出现在多个分类下
-            4. 为每个文件选择最合适的唯一分类
+            **Lưu ý quan trọng:**
+            1. Knowledge base này có tổng cộng {len(files_info)} file
+            2. Mỗi tên file chỉ được xuất hiện một lần trong mindmap
+            3. Không để cùng một file xuất hiện ở nhiều phân loại
+            4. Chọn phân loại duy nhất phù hợp nhất cho mỗi file
 
-            请生成合理的思维导图结构。""")
+            Hãy tạo cấu trúc mindmap hợp lý.""")
 
-        # 调用AI生成
-        logger.info(f"开始生成思维导图，知识库: {db_name}, 文件数量: {len(files_info)}")
+        # Gọi AI để tạo
+        logger.info(f"Bắt đầu tạo mindmap, knowledge base: {db_name}, số lượng file: {len(files_info)}")
 
-        # 选择模型并调用
+        # Chọn model và gọi
         model = select_model()
         messages = [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_message}]
         response = model.call(messages, stream=False)
 
-        # 解析AI返回的JSON
+        # Parse JSON trả về từ AI
         try:
-            # 提取JSON内容
+            # Trích xuất nội dung JSON
             content = response.content if hasattr(response, "content") else str(response)
 
-            # 尝试从markdown代码块中提取JSON
+            # Thử trích xuất JSON từ markdown code block
             if "```json" in content:
                 json_start = content.find("```json") + 7
                 json_end = content.find("```", json_start)
@@ -235,22 +235,22 @@ async def generate_mindmap(
 
             mindmap_data = json.loads(content)
 
-            # 验证结构
+            # Xác thực cấu trúc
             if not isinstance(mindmap_data, dict) or "content" not in mindmap_data:
-                raise ValueError("思维导图结构不正确")
+                raise ValueError("Cấu trúc mindmap không đúng")
 
-            logger.info("思维导图生成成功")
+            logger.info("Tạo mindmap thành công")
 
-            # 保存思维导图到知识库元数据
+            # Lưu mindmap vào metadata knowledge base
             try:
                 async with knowledge_base._metadata_lock:
                     if db_id in knowledge_base.global_databases_meta:
                         knowledge_base.global_databases_meta[db_id]["mindmap"] = mindmap_data
                         knowledge_base._save_global_metadata()
-                        logger.info(f"思维导图已保存到知识库: {db_id}")
+                        logger.info(f"Mindmap đã được lưu vào knowledge base: {db_id}")
             except Exception as save_error:
-                logger.error(f"保存思维导图失败: {save_error}")
-                # 不影响返回结果，只记录错误
+                logger.error(f"Lưu mindmap thất bại: {save_error}")
+                # Không ảnh hưởng kết quả trả về, chỉ ghi log lỗi
 
             return {
                 "message": "success",
@@ -263,33 +263,33 @@ async def generate_mindmap(
             }
 
         except json.JSONDecodeError as e:
-            logger.error(f"AI返回的JSON解析失败: {e}, 原始内容: {content}")
-            raise HTTPException(status_code=500, detail=f"AI返回格式错误: {str(e)}")
+            logger.error(f"Parse JSON trả về từ AI thất bại: {e}, nội dung gốc: {content}")
+            raise HTTPException(status_code=500, detail=f"Định dạng trả về từ AI sai: {str(e)}")
 
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"生成思维导图失败: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"生成思维导图失败: {str(e)}")
+        logger.error(f"Tạo mindmap thất bại: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Tạo mindmap thất bại: {str(e)}")
 
 
 # =============================================================================
-# === 获取所有知识库概览（用于选择） ===
+# === Lấy tổng quan tất cả knowledge base (để chọn) ===
 # =============================================================================
 
 
 @mindmap.get("/databases")
 async def get_databases_overview(current_user: User = Depends(get_admin_user)):
     """
-    获取所有知识库的概览信息，用于思维导图界面选择
+    Lấy thông tin tổng quan của tất cả knowledge base, dùng để chọn trong giao diện mindmap
 
     Returns:
-        知识库列表
+        Danh sách knowledge base
     """
     try:
         databases = knowledge_base.get_databases()
 
-        # databases["databases"] 是一个列表，每个元素已经包含了基本信息
+        # databases["databases"] là một danh sách, mỗi phần tử đã chứa thông tin cơ bản
         db_list_raw = databases.get("databases", [])
 
         db_list = []
@@ -298,7 +298,7 @@ async def get_databases_overview(current_user: User = Depends(get_admin_user)):
             if not db_id:
                 continue
 
-            # 获取详细信息以获取文件数量
+            # Lấy thông tin chi tiết để lấy số lượng file
             detail_info = knowledge_base.get_database_info(db_id)
             file_count = len(detail_info.get("files", {})) if detail_info else 0
 
@@ -319,36 +319,36 @@ async def get_databases_overview(current_user: User = Depends(get_admin_user)):
         }
 
     except Exception as e:
-        logger.error(f"获取知识库列表失败: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"获取知识库列表失败: {str(e)}")
+        logger.error(f"Lấy danh sách knowledge base thất bại: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lấy danh sách knowledge base thất bại: {str(e)}")
 
 
 # =============================================================================
-# === 知识库关联的思维导图管理 ===
+# === Quản lý mindmap liên kết với knowledge base ===
 # =============================================================================
 
 
 @mindmap.get("/database/{db_id}")
 async def get_database_mindmap(db_id: str, current_user: User = Depends(get_admin_user)):
     """
-    获取知识库关联的思维导图
+    Lấy mindmap liên kết với knowledge base
 
     Args:
-        db_id: 知识库ID
+        db_id: ID knowledge base
 
     Returns:
-        思维导图数据
+        Dữ liệu mindmap
     """
     try:
-        # 直接从全局元数据中读取思维导图
+        # Đọc trực tiếp mindmap từ global metadata
         if db_id not in knowledge_base.global_databases_meta:
-            raise HTTPException(status_code=404, detail=f"知识库 {db_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Knowledge base {db_id} không tồn tại")
 
         db_meta = knowledge_base.global_databases_meta[db_id]
         mindmap_data = db_meta.get("mindmap")
 
         if not mindmap_data:
-            raise HTTPException(status_code=404, detail="该知识库还没有生成思维导图")
+            raise HTTPException(status_code=404, detail="Knowledge base này chưa tạo mindmap")
 
         return {
             "message": "success",
@@ -360,34 +360,34 @@ async def get_database_mindmap(db_id: str, current_user: User = Depends(get_admi
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"获取知识库思维导图失败: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"获取思维导图失败: {str(e)}")
+        logger.error(f"Lấy mindmap knowledge base thất bại: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lấy mindmap thất bại: {str(e)}")
 
 
 @mindmap.post("/database/{db_id}")
 async def save_database_mindmap(
     db_id: str,
-    mindmap: dict = Body(..., description="思维导图数据"),
+    mindmap: dict = Body(..., description="Dữ liệu mindmap"),
     current_user: User = Depends(get_admin_user),
 ):
     """
-    保存思维导图到知识库
+    Lưu mindmap vào knowledge base
 
     Args:
-        db_id: 知识库ID
-        mindmap: 思维导图数据
+        db_id: ID knowledge base
+        mindmap: Dữ liệu mindmap
 
     Returns:
-        保存结果
+        Kết quả lưu
     """
     try:
-        # 检查知识库是否存在
+        # Kiểm tra knowledge base có tồn tại không
         db_info = knowledge_base.get_database_info(db_id)
         if not db_info:
-            raise HTTPException(status_code=404, detail=f"知识库 {db_id} 不存在")
+            raise HTTPException(status_code=404, detail=f"Knowledge base {db_id} không tồn tại")
 
-        # TODO: 将思维导图保存到知识库元数据中
-        # 这里需要实现一个方法来更新知识库的元数据
+        # TODO: Lưu mindmap vào metadata knowledge base
+        # Cần implement một phương thức để cập nhật metadata knowledge base
 
         return {
             "message": "success",
@@ -397,5 +397,5 @@ async def save_database_mindmap(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"保存思维导图失败: {e}, {traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"保存思维导图失败: {str(e)}")
+        logger.error(f"Lưu mindmap thất bại: {e}, {traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"Lưu mindmap thất bại: {str(e)}")

@@ -12,7 +12,7 @@
       >
         <template #content>
           <slot name="options-left">
-            <div class="no-options">没有配置 options</div>
+            <div class="no-options">Không có tùy chọn</div>
           </slot>
         </template>
         <a-button
@@ -40,7 +40,7 @@
 
     <div class="send-button-container">
       <slot name="actions-right"></slot>
-      <a-tooltip :title="isLoading ? '停止回答' : ''">
+      <a-tooltip :title="isLoading ? 'Dừng trả lời' : ''">
         <a-button
           @click="handleSendOrStop"
           :disabled="sendButtonDisabled"
@@ -84,7 +84,7 @@ const props = defineProps({
   },
   placeholder: {
     type: String,
-    default: '输入问题...'
+    default: 'Nhập câu hỏi...'
   },
   isLoading: {
     type: Boolean,

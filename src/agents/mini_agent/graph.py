@@ -2,12 +2,16 @@ from langchain.agents import create_agent
 
 from src import config
 from src.agents.common import BaseAgent, get_buildin_tools, load_chat_model
-from src.agents.common.middlewares import context_aware_prompt, context_based_model
+from src.agents.common.middlewares import (
+    context_aware_prompt,
+    context_based_model,
+    context_window_manager,
+)
 
 
 class MiniAgent(BaseAgent):
-    name = "智能体 Demo"
-    description = "一个基于内置工具的智能体示例"
+    name = "Agent Demo"
+    description = "Một ví dụ agent dựa trên các tool có sẵn"
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -19,11 +23,15 @@ class MiniAgent(BaseAgent):
         if self.graph:
             return self.graph
 
-        # 创建 MiniAgent
+        # Tạo MiniAgent
         graph = create_agent(
-            model=load_chat_model(config.default_model),  # 实际会被覆盖
+            model=load_chat_model(config.default_model),  # Thực tế sẽ bị ghi đè
             tools=self.get_tools(),
-            middleware=[context_aware_prompt, context_based_model],
+            middleware=[
+                context_aware_prompt,
+                context_based_model,
+                context_window_manager,  # Quản lý context window để tránh vượt quá token limit
+            ],
             checkpointer=await self._get_checkpointer(),
         )
 

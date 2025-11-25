@@ -12,40 +12,40 @@ from src.utils.datetime_utils import utc_isoformat
 
 def validate_file_path(file_path: str, db_id: str = None) -> str:
     """
-    验证文件路径安全性，防止路径遍历攻击
+    Xác thực tính an toàn của đường dẫn file, ngăn chặn tấn công path traversal
 
     Args:
-        file_path: 要验证的文件路径
-        db_id: 数据库ID，用于获取知识库特定的上传目录
+        file_path: Đường dẫn file cần xác thực
+        db_id: ID database, dùng để lấy thư mục upload cụ thể của knowledge base
 
     Returns:
-        str: 规范化后的安全路径
+        str: Đường dẫn an toàn đã được chuẩn hóa
 
     Raises:
-        ValueError: 如果路径不安全
+        ValueError: Nếu đường dẫn không an toàn
     """
     try:
-        # 规范化路径
+        # Chuẩn hóa đường dẫn
         normalized_path = os.path.abspath(os.path.realpath(file_path))
 
-        # 获取允许的根目录
+        # Lấy các thư mục gốc được phép
         from src.knowledge import knowledge_base
 
         allowed_dirs = [
             os.path.abspath(os.path.realpath(config.save_dir)),
         ]
 
-        # 如果指定了db_id，添加知识库特定的上传目录
+        # Nếu chỉ định db_id, thêm thư mục upload cụ thể của knowledge base
         if db_id:
             try:
                 allowed_dirs.append(os.path.abspath(os.path.realpath(knowledge_base.get_db_upload_path(db_id))))
             except Exception:
-                # 如果无法获取db路径，使用通用上传目录
+                # Nếu không thể lấy đường dẫn db, sử dụng thư mục upload chung
                 allowed_dirs.append(
                     os.path.abspath(os.path.realpath(os.path.join(config.save_dir, "database", "uploads")))
                 )
 
-        # 检查路径是否在允许的目录内
+        # Kiểm tra đường dẫn có nằm trong thư mục được phép không
         is_safe = False
         for allowed_dir in allowed_dirs:
             try:
@@ -68,14 +68,14 @@ def validate_file_path(file_path: str, db_id: str = None) -> str:
 
 def split_text_into_chunks(text: str, file_id: str, filename: str, params: dict = {}) -> list[dict]:
     """
-    将文本分割成块，使用 LangChain 的 MarkdownTextSplitter 进行智能分割
+    Chia văn bản thành các chunk, sử dụng MarkdownTextSplitter của LangChain để chia thông minh
     """
     chunks = []
     chunk_size = params.get("chunk_size", 1000)
     chunk_overlap = params.get("chunk_overlap", 200)
 
-    # 使用 MarkdownTextSplitter 进行智能分割
-    # MarkdownTextSplitter 会尝试沿着 Markdown 格式的标题进行分割
+    # Sử dụng MarkdownTextSplitter để chia thông minh
+    # MarkdownTextSplitter sẽ cố gắng chia dọc theo các tiêu đề định dạng Markdown
     text_splitter = MarkdownTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
@@ -83,9 +83,9 @@ def split_text_into_chunks(text: str, file_id: str, filename: str, params: dict 
 
     text_chunks = text_splitter.split_text(text)
 
-    # 转换为标准格式
+    # Chuyển đổi sang định dạng chuẩn
     for chunk_index, chunk_content in enumerate(text_chunks):
-        if chunk_content.strip():  # 跳过空块
+        if chunk_content.strip():  # Bỏ qua chunk rỗng
             chunks.append(
                 {
                     "id": f"{file_id}_chunk_{chunk_index}",
@@ -104,13 +104,13 @@ def split_text_into_chunks(text: str, file_id: str, filename: str, params: dict 
 
 def calculate_content_hash(data: bytes | bytearray | str | os.PathLike[str] | Path) -> str:
     """
-    计算文件内容的 SHA-256 哈希值。
+    Tính giá trị hash SHA-256 của nội dung file.
 
     Args:
-        data: 文件内容的二进制数据或文件路径
+        data: Dữ liệu binary của nội dung file hoặc đường dẫn file
 
     Returns:
-        str: 十六进制哈希值
+        str: Giá trị hash dạng hex
     """
     sha256 = hashlib.sha256()
 
@@ -130,13 +130,13 @@ def calculate_content_hash(data: bytes | bytearray | str | os.PathLike[str] | Pa
 
 def prepare_item_metadata(item: str, content_type: str, db_id: str, params: dict | None = None) -> dict:
     """
-    准备文件或URL的元数据
+    Chuẩn bị metadata cho file hoặc URL
 
     Args:
-        item: 文件路径或URL
-        content_type: 内容类型 ("file" 或 "url")
-        db_id: 数据库ID
-        params: 处理参数，可选
+        item: Đường dẫn file hoặc URL
+        content_type: Loại nội dung ("file" hoặc "url")
+        db_id: ID database
+        params: Tham số xử lý, tùy chọn
     """
     if content_type == "file":
         file_path = Path(item)
@@ -168,7 +168,7 @@ def prepare_item_metadata(item: str, content_type: str, db_id: str, params: dict
         "content_hash": content_hash,
     }
 
-    # 保存处理参数到元数据
+    # Lưu tham số xử lý vào metadata
     if params:
         metadata["processing_params"] = params.copy()
 
@@ -179,14 +179,14 @@ def split_text_into_qa_chunks(
     text: str, file_id: str, filename: str, qa_separator: None | str = None, params: dict = {}
 ) -> list[dict]:
     """
-    将文本按QA对分割成块，使用 LangChain 的 CharacterTextSplitter 进行分割"""
+    Chia văn bản thành các chunk theo cặp QA, sử dụng CharacterTextSplitter của LangChain để chia"""
     qa_separator = qa_separator or "\n\n"
     text_chunks = text.split(qa_separator)
 
-    # 转换为标准格式
+    # Chuyển đổi sang định dạng chuẩn
     chunks = []
     for chunk_index, chunk_content in enumerate(text_chunks):
-        if chunk_content.strip():  # 跳过空块
+        if chunk_content.strip():  # Bỏ qua chunk rỗng
             chunk_content = chunk_content.strip()[:4096]
             chunks.append(
                 {
@@ -197,7 +197,7 @@ def split_text_into_qa_chunks(
                     "chunk_index": chunk_index,
                     "source": filename,
                     "chunk_id": f"{file_id}_qa_chunk_{chunk_index}",
-                    "chunk_type": "qa",  # 标识为QA类型的chunk
+                    "chunk_type": "qa",  # Đánh dấu là chunk loại QA
                 }
             )
 
@@ -210,22 +210,22 @@ def split_text_into_qa_chunks(
 
 def merge_processing_params(metadata_params: dict | None, request_params: dict | None) -> dict:
     """
-    合并处理参数：优先使用请求参数，缺失时使用元数据中的参数
+    Hợp nhất tham số xử lý: ưu tiên sử dụng tham số request, thiếu thì dùng tham số trong metadata
 
     Args:
-        metadata_params: 元数据中保存的参数
-        request_params: 请求中提供的参数
+        metadata_params: Tham số được lưu trong metadata
+        request_params: Tham số được cung cấp trong request
 
     Returns:
-        dict: 合并后的参数
+        dict: Tham số đã được hợp nhất
     """
     merged_params = {}
 
-    # 首先使用元数据中的参数作为默认值
+    # Trước tiên sử dụng tham số trong metadata làm giá trị mặc định
     if metadata_params:
         merged_params.update(metadata_params)
 
-    # 然后使用请求参数覆盖（如果提供）
+    # Sau đó sử dụng tham số request để ghi đè (nếu được cung cấp)
     if request_params:
         merged_params.update(request_params)
 
@@ -235,27 +235,27 @@ def merge_processing_params(metadata_params: dict | None, request_params: dict |
 
 def get_embedding_config(embed_info: dict) -> dict:
     """
-    获取嵌入模型配置
+    Lấy cấu hình embedding model
 
     Args:
-        embed_info: 嵌入信息字典
+        embed_info: Dictionary thông tin embedding
 
     Returns:
-        dict: 标准化的嵌入配置
+        dict: Cấu hình embedding đã được chuẩn hóa
     """
     config_dict = {}
 
     try:
         if embed_info:
-            # 处理 embed_info 可能是字典或 EmbedModelInfo 对象的情况
+            # Xử lý trường hợp embed_info có thể là dictionary hoặc object EmbedModelInfo
             if hasattr(embed_info, "name"):
-                # EmbedModelInfo 对象
+                # Object EmbedModelInfo
                 config_dict["model"] = embed_info.name
                 config_dict["api_key"] = os.getenv(embed_info.api_key) or embed_info.api_key
                 config_dict["base_url"] = embed_info.base_url
                 config_dict["dimension"] = embed_info.dimension
             else:
-                # 字典形式
+                # Dạng dictionary
                 config_dict["model"] = embed_info["name"]
                 config_dict["api_key"] = os.getenv(embed_info["api_key"]) or embed_info["api_key"]
                 config_dict["base_url"] = embed_info["base_url"]

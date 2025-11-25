@@ -1,9 +1,9 @@
-"""知识库具体实现模块
+"""Module triển khai cụ thể knowledge base
 
-包含各种知识库的具体实现：
-- ChromaKB: 基于 ChromaDB 的向量知识库
-- MilvusKB: 基于 Milvus 的向量知识库
-- LightRagKB: 基于 LightRAG 的图检索知识库
+Chứa các triển khai cụ thể của các loại knowledge base:
+- ChromaKB: Vector knowledge base dựa trên ChromaDB
+- MilvusKB: Vector knowledge base dựa trên Milvus
+- LightRagKB: Graph retrieval knowledge base dựa trên LightRAG
 """
 
 from .chroma import ChromaKB

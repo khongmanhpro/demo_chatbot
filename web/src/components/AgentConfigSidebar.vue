@@ -3,7 +3,7 @@
     <!-- 侧边栏头部 -->
     <div class="sidebar-header">
       <div class="sidebar-title">
-        <span>配置</span>
+        <span>Cấu hình</span>
       </div>
       <a-button
         type="text"
@@ -30,14 +30,14 @@
             <a-alert
               v-if="isEmptyConfig"
               type="warning"
-              message="该智能体没有配置项"
+              message="Agent này không có mục cấu hình"
               show-icon
               class="config-alert"
             />
             <a-alert
               v-if="!selectedAgent.has_checkpointer"
               type="error"
-              message="该智能体没有配置 Checkpointer，功能无法正常使用"
+              message="Agent này không có Checkpointer, chức năng không thể hoạt động bình thường"
               show-icon
               class="config-alert"
             />
@@ -85,7 +85,7 @@
                     >
                       {{ agentConfig[key] || getPlaceholder(key, value) }}
                     </div>
-                    <div class="edit-hint">点击编辑</div>
+                    <div class="edit-hint">Nhấp để chỉnh sửa</div>
                   </div>
                 </div>
 
@@ -93,7 +93,7 @@
                 <div v-else-if="value.template_metadata.kind === 'tools'" class="tools-selector">
                   <div class="tools-summary">
                     <div class="tools-summary-info">
-                      <span class="tools-count">已选择 {{ getSelectedCount(key) }} 个工具</span>
+                      <span class="tools-count">Đã chọn {{ getSelectedCount(key) }} công cụ</span>
                       <a-button
                         type="link"
                         size="small"
@@ -101,7 +101,7 @@
                         v-if="getSelectedCount(key) > 0"
                         class="clear-btn"
                       >
-                        清空
+                        Xóa hết
                       </a-button>
                     </div>
                     <a-button
@@ -110,7 +110,7 @@
                       class="select-tools-btn"
                       size="small"
                     >
-                      选择工具
+                      Chọn công cụ
                     </a-button>
                   </div>
                   <div v-if="getSelectedCount(key) > 0" class="selected-tools-preview">
@@ -148,14 +148,14 @@
                 <!-- 多选 -->
                 <div v-else-if="value?.options && value?.type === 'list'" class="multi-select-cards">
                   <div class="multi-select-label">
-                    <span>已选择 {{ getSelectedCount(key) }} 项</span>
+                    <span>Đã chọn {{ getSelectedCount(key) }} mục</span>
                     <a-button
                       type="link"
                       size="small"
                       @click="clearSelection(key)"
                       v-if="getSelectedCount(key) > 0"
                     >
-                      清空
+                      Xóa hết
                     </a-button>
                   </div>
                   <div class="options-grid">
@@ -219,11 +219,11 @@
       <div class="sidebar-footer" v-if="!isEmptyConfig">
         <div class="form-actions">
           <a-button @click="saveConfig" class="save-btn" :class="{'changed': agentStore.hasConfigChanges}">
-            保存配置
+            Lưu cấu hình
           </a-button>
           <!-- TODO：BUG 目前有 bug 暂时不展示 -->
           <!-- <a-button @click="resetConfig" class="reset-btn">
-            重置
+            Đặt lại
           </a-button> -->
         </div>
       </div>
@@ -232,7 +232,7 @@
     <!-- 工具选择弹窗 -->
     <a-modal
       v-model:open="toolsModalOpen"
-      title="选择工具"
+      title="Chọn công cụ"
       :width="800"
       :footer="null"
       :maskClosable="false"
@@ -242,7 +242,7 @@
         <div class="tools-search">
           <a-input
             v-model:value="toolsSearchText"
-            placeholder="搜索工具..."
+            placeholder="Tìm kiếm công cụ..."
             allow-clear
             class="search-input"
           >
@@ -275,11 +275,11 @@
 
         <div class="tools-modal-footer">
           <div class="selected-count">
-            已选择 {{ selectedTools.length }} 个工具
+            Đã chọn {{ selectedTools.length }} công cụ
           </div>
           <div class="modal-actions">
-            <a-button @click="cancelToolsSelection">取消</a-button>
-            <a-button type="primary" @click="confirmToolsSelection">确认</a-button>
+            <a-button @click="cancelToolsSelection">Hủy</a-button>
+            <a-button type="primary" @click="confirmToolsSelection">Xác nhận</a-button>
           </div>
         </div>
       </div>
@@ -363,7 +363,7 @@ const getConfigLabel = (key, value) => {
 };
 
 const getPlaceholder = (key, value) => {
-  return `（默认: ${value.default}）`;
+  return `(Mặc định: ${value.default})`;
 };
 
 const handleModelChange = (spec) => {
@@ -522,7 +522,7 @@ const validateAndFilterConfig = () => {
 // 配置保存和重置
 const saveConfig = async () => {
   if (!selectedAgentId.value) {
-    message.error('没有选择智能体');
+    message.error('Chưa chọn agent');
     return;
   }
 
@@ -533,29 +533,29 @@ const saveConfig = async () => {
     // 如果配置有变化，先更新到store
     if (JSON.stringify(validatedConfig) !== JSON.stringify(agentConfig.value)) {
       agentStore.updateAgentConfig(validatedConfig);
-      message.info('检测到无效配置项，已自动过滤');
+      message.info('Phát hiện mục cấu hình không hợp lệ, đã tự động lọc');
     }
 
     await agentStore.saveAgentConfig();
-    message.success('配置已保存到服务器');
+    message.success('Cấu hình đã lưu vào server');
   } catch (error) {
     console.error('保存配置到服务器出错:', error);
-    message.error('保存配置到服务器失败');
+    message.error('Lưu cấu hình vào server thất bại');
   }
 };
 
 const resetConfig = async () => {
   if (!selectedAgentId.value) {
-    message.error('没有选择智能体');
+    message.error('Chưa chọn agent');
     return;
   }
 
   try {
     agentStore.resetAgentConfig();
-    message.info('配置已重置');
+    message.info('Cấu hình đã được đặt lại');
   } catch (error) {
     console.error('重置配置出错:', error);
-    message.error('重置配置失败');
+    message.error('Đặt lại cấu hình thất bại');
   }
 };
 

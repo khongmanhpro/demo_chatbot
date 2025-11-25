@@ -1,8 +1,8 @@
-"""知识库工具模块
+"""Module công cụ knowledge base
 
-包含知识库相关的工具函数：
-- kb_utils: 知识库通用工具函数
-- indexing: 文件处理和索引相关功能
+Chứa các hàm công cụ liên quan đến knowledge base:
+- kb_utils: Các hàm công cụ chung cho knowledge base
+- indexing: Chức năng xử lý file và indexing
 """
 
 from .kb_utils import (

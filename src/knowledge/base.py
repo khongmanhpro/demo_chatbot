@@ -9,37 +9,34 @@ from src.utils import logger
 from src.utils.datetime_utils import coerce_any_to_utc_datetime, utc_isoformat
 
 
-class KnowledgeBaseException(Exception):
-    """知识库统一异常基类"""
+from src.utils.exceptions import (
+    KnowledgeBaseException,
+    KnowledgeBaseNotFoundError,
+    DocumentProcessingError,
+    is_recoverable_error,
+)
+# Alias for backward compatibility
+KBNotFoundError = KnowledgeBaseNotFoundError
+KBOperationError = KnowledgeBaseException  # Map to generic KB exception or specific one
 
-    pass
+from src.utils.retry import retry_with_backoff, ExponentialBackoff
 
 
-class KBNotFoundError(KnowledgeBaseException):
-    """知识库不存在错误"""
-
-    pass
-
-
-class KBOperationError(KnowledgeBaseException):
-    """知识库操作错误"""
-
-    pass
 
 
 class KnowledgeBase(ABC):
-    """知识库抽象基类，定义统一接口"""
+    """Lớp cơ bản trừu tượng cho knowledge base, định nghĩa giao diện thống nhất"""
 
-    # 类级别的处理队列，跟踪所有正在处理的文件
+    # Hàng đợi xử lý cấp class, theo dõi tất cả các file đang được xử lý
     _processing_files = set()
     _processing_lock = None
 
     def __init__(self, work_dir: str):
         """
-        初始化知识库
+        Khởi tạo knowledge base
 
         Args:
-            work_dir: 工作目录
+            work_dir: Thư mục làm việc
         """
         import threading
 
@@ -47,13 +44,13 @@ class KnowledgeBase(ABC):
         self.databases_meta: dict[str, dict] = {}
         self.files_meta: dict[str, dict] = {}
 
-        # 初始化类级别的锁
+        # Khởi tạo lock cấp class
         if KnowledgeBase._processing_lock is None:
             KnowledgeBase._processing_lock = threading.Lock()
 
         os.makedirs(work_dir, exist_ok=True)
 
-        # 自动加载元数据
+        # Tự động tải metadata
         self._load_metadata()
         self._normalize_metadata_state()
 
@@ -87,30 +84,30 @@ class KnowledgeBase(ABC):
     @property
     @abstractmethod
     def kb_type(self) -> str:
-        """知识库类型标识"""
+        """Nhận dạng loại knowledge base"""
         pass
 
     @abstractmethod
     async def _create_kb_instance(self, db_id: str, config: dict) -> Any:
         """
-        创建底层知识库实例
+        Tạo instance knowledge base cấp thấp
 
         Args:
-            db_id: 数据库ID
-            config: 配置信息
+            db_id: ID database
+            config: Thông tin cấu hình
 
         Returns:
-            底层知识库实例
+            Instance knowledge base cấp thấp
         """
         pass
 
     @abstractmethod
     async def _initialize_kb_instance(self, instance: Any) -> None:
         """
-        初始化底层知识库实例
+        Khởi tạo instance knowledge base cấp thấp
 
         Args:
-            instance: 底层知识库实例
+            instance: Instance knowledge base cấp thấp
         """
         pass
 
@@ -123,26 +120,45 @@ class KnowledgeBase(ABC):
         **kwargs,
     ) -> dict:
         """
-        创建数据库
+        Tạo database
 
         Args:
-            database_name: 数据库名称
-            description: 数据库描述
-            embed_info: 嵌入模型信息
-            **kwargs: 其他配置参数
+            database_name: Tên database
+            description: Mô tả database
+            embed_info: Thông tin model embedding
+            **kwargs: Các tham số cấu hình khác
 
         Returns:
-            数据库信息字典
+            Dictionary thông tin database
         """
         from src.utils import hashstr
 
-        # 从 kwargs 中获取 is_private 配置
+        # Check for duplicate name
+        for existing_id, meta in self.databases_meta.items():
+            if meta.get("name") == database_name:
+                raise KnowledgeBaseException(
+                    message=f"Database '{database_name}' already exists",
+                    code="KB_ALREADY_EXISTS",
+                    details={"db_id": existing_id, "name": database_name}
+                )
+
+        # Lấy cấu hình is_private từ kwargs
         is_private = kwargs.get("is_private", False)
         prefix = "kb_private_" if is_private else "kb_"
         db_id = f"{prefix}{hashstr(database_name, with_salt=True)}"
+        
+        # Double check ID collision (rare but possible)
+        if db_id in self.databases_meta:
+            raise KnowledgeBaseException(
+                message=f"Database ID collision for '{database_name}'",
+                code="KB_ID_COLLISION",
+                details={"db_id": db_id}
+            )
 
-        # 创建数据库记录
-        # 确保 Pydantic 模型被转换为字典，以便 JSON 序列化
+
+
+        # Tạo bản ghi database
+        # Đảm bảo model Pydantic được chuyển đổi thành dictionary để JSON serialization
         self.databases_meta[db_id] = {
             "name": database_name,
             "description": description,
@@ -154,11 +170,11 @@ class KnowledgeBase(ABC):
         }
         self._save_metadata()
 
-        # 创建工作目录
+        # Tạo thư mục làm việc
         working_dir = os.path.join(self.work_dir, db_id)
         os.makedirs(working_dir, exist_ok=True)
 
-        # 返回数据库信息
+        # Trả về thông tin database
         db_dict = self.databases_meta[db_id].copy()
         db_dict["db_id"] = db_id
         db_dict["files"] = {}
@@ -167,25 +183,29 @@ class KnowledgeBase(ABC):
 
     def delete_database(self, db_id: str) -> dict:
         """
-        删除数据库
+        Xóa database
 
         Args:
-            db_id: 数据库ID
+            db_id: ID database
 
         Returns:
-            操作结果
+            Kết quả thao tác
         """
+        if db_id not in self.databases_meta:
+            raise KnowledgeBaseNotFoundError(db_id)
+            
         if db_id in self.databases_meta:
-            # 删除相关文件记录
+
+            # Xóa các bản ghi file liên quan
             files_to_delete = [fid for fid, finfo in self.files_meta.items() if finfo.get("database_id") == db_id]
             for file_id in files_to_delete:
                 del self.files_meta[file_id]
 
-            # 删除数据库记录
+            # Xóa bản ghi database
             del self.databases_meta[db_id]
             self._save_metadata()
 
-        # 删除工作目录
+        # Xóa thư mục làm việc
         working_dir = os.path.join(self.work_dir, db_id)
         if os.path.exists(working_dir):
             import shutil
@@ -195,50 +215,50 @@ class KnowledgeBase(ABC):
             except Exception as e:
                 logger.error(f"Error deleting working directory {working_dir}: {e}")
 
-        return {"message": "删除成功"}
+        return {"message": "Xóa thành công"}
 
     @abstractmethod
     async def add_content(self, db_id: str, items: list[str], params: dict | None = None) -> list[dict]:
         """
-        添加内容（文件/URL）
+        Thêm nội dung (file/URL)
 
         Args:
-            db_id: 数据库ID
-            items: 文件路径或URL列表
-            params: 处理参数
+            db_id: ID database
+            items: Danh sách đường dẫn file hoặc URL
+            params: Tham số xử lý
 
         Returns:
-            处理结果列表
+            Danh sách kết quả xử lý
         """
         pass
 
     @abstractmethod
     async def update_content(self, db_id: str, file_ids: list[str], params: dict | None = None) -> list[dict]:
         """
-        更新内容 - 根据file_ids重新解析文件并更新向量库
+        Cập nhật nội dung - Phân tích lại file theo file_ids và cập nhật vector database
 
         Args:
-            db_id: 数据库ID
-            file_ids: 文件ID列表
-            params: 处理参数
+            db_id: ID database
+            file_ids: Danh sách ID file
+            params: Tham số xử lý
 
         Returns:
-            更新结果列表
+            Danh sách kết quả cập nhật
         """
         pass
 
     @abstractmethod
     async def aquery(self, query_text: str, db_id: str, **kwargs) -> list[dict]:
         """
-        异步查询知识库
+        Truy vấn knowledge base bất đồng bộ
 
         Args:
-            query_text: 查询文本
-            db_id: 数据库ID
-            **kwargs: 查询参数
+            query_text: Văn bản truy vấn
+            db_id: ID database
+            **kwargs: Tham số truy vấn
 
         Returns:
-            一个包含字典的列表，每个字典代表一个检索到的文档块。
+            Một danh sách chứa các dictionary, mỗi dictionary đại diện cho một chunk tài liệu được truy xuất.
         """
         pass
 
@@ -247,15 +267,15 @@ class KnowledgeBase(ABC):
 
     def query(self, query_text: str, db_id: str, **kwargs) -> list[dict]:
         """
-        同步查询知识库（兼容性方法）
+        Truy vấn knowledge base đồng bộ (phương thức tương thích)
 
         Args:
-            query_text: 查询文本
-            db_id: 数据库ID
-            **kwargs: 查询参数
+            query_text: Văn bản truy vấn
+            db_id: ID database
+            **kwargs: Tham số truy vấn
 
         Returns:
-            一个包含字典的列表，每个字典代表一个检索到的文档块。
+            Một danh sách chứa các dictionary, mỗi dictionary đại diện cho một chunk tài liệu được truy xuất.
         """
         import asyncio
 
@@ -264,13 +284,13 @@ class KnowledgeBase(ABC):
 
     def get_database_info(self, db_id: str) -> dict | None:
         """
-        获取数据库详细信息
+        Lấy thông tin chi tiết database
 
         Args:
-            db_id: 数据库ID
+            db_id: ID database
 
         Returns:
-            数据库信息或None
+            Thông tin database hoặc None
         """
         if db_id not in self.databases_meta:
             return None
@@ -278,10 +298,10 @@ class KnowledgeBase(ABC):
         meta = self.databases_meta[db_id].copy()
         meta["db_id"] = db_id
 
-        # 检查并修复异常的processing状态
+        # Kiểm tra và sửa trạng thái processing bất thường
         self._check_and_fix_processing_status(db_id)
 
-        # 获取文件信息
+        # Lấy thông tin file
         db_files = {}
         for file_id, file_info in self.files_meta.items():
             if file_info.get("database_id") == db_id:
@@ -296,7 +316,7 @@ class KnowledgeBase(ABC):
                     "processing_params": file_info.get("processing_params", None),
                 }
 
-        # 按创建时间倒序排序文件列表
+        # Sắp xếp danh sách file theo thời gian tạo giảm dần
         sorted_files = dict(
             sorted(
                 db_files.items(),
@@ -307,25 +327,25 @@ class KnowledgeBase(ABC):
 
         meta["files"] = sorted_files
         meta["row_count"] = len(sorted_files)
-        meta["status"] = "已连接"
+        meta["status"] = "Đã kết nối"
         return meta
 
     def get_databases(self) -> dict:
         """
-        获取所有数据库信息
+        Lấy thông tin tất cả database
 
         Returns:
-            数据库列表
+            Danh sách database
         """
         databases = []
         for db_id, meta in self.databases_meta.items():
-            # 检查并修复异常的processing状态
+            # Kiểm tra và sửa trạng thái processing bất thường
             self._check_and_fix_processing_status(db_id)
 
             db_dict = meta.copy()
             db_dict["db_id"] = db_id
 
-            # 获取文件信息
+            # Lấy thông tin file
             db_files = {}
             for file_id, file_info in self.files_meta.items():
                 if file_info.get("database_id") == db_id:
@@ -339,7 +359,7 @@ class KnowledgeBase(ABC):
                         "created_at": created_at,
                     }
 
-            # 按创建时间倒序排序文件列表
+            # Sắp xếp danh sách file theo thời gian tạo giảm dần
             sorted_files = dict(
                 sorted(
                     db_files.items(),
@@ -350,7 +370,7 @@ class KnowledgeBase(ABC):
 
             db_dict["files"] = sorted_files
             db_dict["row_count"] = len(sorted_files)
-            db_dict["status"] = "已连接"
+            db_dict["status"] = "Đã kết nối"
             databases.append(db_dict)
 
         return {"databases": databases}
@@ -358,10 +378,10 @@ class KnowledgeBase(ABC):
     @classmethod
     def _add_to_processing_queue(cls, file_id: str) -> None:
         """
-        将文件添加到处理队列
+        Thêm file vào hàng đợi xử lý
 
         Args:
-            file_id: 文件ID
+            file_id: ID file
         """
         with cls._processing_lock:
             cls._processing_files.add(file_id)
@@ -370,10 +390,10 @@ class KnowledgeBase(ABC):
     @classmethod
     def _remove_from_processing_queue(cls, file_id: str) -> None:
         """
-        从处理队列中移除文件
+        Xóa file khỏi hàng đợi xử lý
 
         Args:
-            file_id: 文件ID
+            file_id: ID file
         """
         with cls._processing_lock:
             cls._processing_files.discard(file_id)
@@ -382,32 +402,32 @@ class KnowledgeBase(ABC):
     @classmethod
     def _is_file_in_processing_queue(cls, file_id: str) -> bool:
         """
-        检查文件是否在处理队列中
+        Kiểm tra xem file có trong hàng đợi xử lý không
 
         Args:
-            file_id: 文件ID
+            file_id: ID file
 
         Returns:
-            bool: 文件是否在处理队列中
+            bool: File có trong hàng đợi xử lý không
         """
         with cls._processing_lock:
             return file_id in cls._processing_files
 
     def _check_and_fix_processing_status(self, db_id: str) -> None:
         """
-        检查并修复异常的processing状态
-        如果文件状态为processing但实际不在处理队列中，则修改为error状态
+        Kiểm tra và sửa trạng thái processing bất thường
+        Nếu trạng thái file là processing nhưng thực tế không có trong hàng đợi xử lý, thì sửa thành trạng thái error
 
         Args:
-            db_id: 数据库ID
+            db_id: ID database
         """
         try:
             status_changed = False
 
-            # 检查该数据库下所有processing状态的文件
+            # Kiểm tra tất cả các file có trạng thái processing trong database này
             for file_id, file_info in self.files_meta.items():
                 if file_info.get("database_id") == db_id and file_info.get("status") == "processing":
-                    # 检查文件是否真的在处理队列中
+                    # Kiểm tra xem file có thực sự trong hàng đợi xử lý không
                     if not self._is_file_in_processing_queue(file_id):
                         logger.warning(
                             f"File {file_id} has processing status but is not in processing queue, marking as error"
@@ -418,7 +438,7 @@ class KnowledgeBase(ABC):
                         )
                         status_changed = True
 
-            # 如果有状态变更，保存元数据
+            # Nếu có thay đổi trạng thái, lưu metadata
             if status_changed:
                 self._save_metadata()
                 logger.info(f"Fixed processing status for database {db_id}")
@@ -429,65 +449,65 @@ class KnowledgeBase(ABC):
     @abstractmethod
     async def delete_file(self, db_id: str, file_id: str) -> None:
         """
-        删除文件
+        Xóa file
 
         Args:
-            db_id: 数据库ID
-            file_id: 文件ID
+            db_id: ID database
+            file_id: ID file
         """
         pass
 
     @abstractmethod
     async def get_file_basic_info(self, db_id: str, file_id: str) -> dict:
         """
-        获取文件基本信息（仅元数据）
+        Lấy thông tin cơ bản của file (chỉ metadata)
 
         Args:
-            db_id: 数据库ID
-            file_id: 文件ID
+            db_id: ID database
+            file_id: ID file
 
         Returns:
-            dict: 包含文件基本信息的字典
+            dict: Dictionary chứa thông tin cơ bản của file
         """
         pass
 
     @abstractmethod
     async def get_file_content(self, db_id: str, file_id: str) -> dict:
         """
-        获取文件内容信息（chunks和lines）
+        Lấy thông tin nội dung file (chunks và lines)
 
         Args:
-            db_id: 数据库ID
-            file_id: 文件ID
+            db_id: ID database
+            file_id: ID file
 
         Returns:
-            dict: 包含文件内容信息的字典
+            dict: Dictionary chứa thông tin nội dung file
         """
         pass
 
     @abstractmethod
     async def get_file_info(self, db_id: str, file_id: str) -> dict:
         """
-        获取文件完整信息（基本信息+内容信息）- 保持向后兼容
+        Lấy thông tin đầy đủ của file (thông tin cơ bản + thông tin nội dung) - Giữ tương thích ngược
 
         Args:
-            db_id: 数据库ID
-            file_id: 文件ID
+            db_id: ID database
+            file_id: ID file
 
         Returns:
-            dict: 包含文件信息和chunks的字典
+            dict: Dictionary chứa thông tin file và chunks
         """
         pass
 
     def get_db_upload_path(self, db_id: str | None = None) -> str:
         """
-        获取数据库上传路径
+        Lấy đường dẫn upload của database
 
         Args:
-            db_id: 数据库ID，可选
+            db_id: ID database, tùy chọn
 
         Returns:
-            上传路径
+            Đường dẫn upload
         """
         if db_id:
             uploads_folder = os.path.join(self.work_dir, db_id, "uploads")
@@ -500,24 +520,25 @@ class KnowledgeBase(ABC):
 
     def update_database(self, db_id: str, name: str, description: str, llm_info: dict = None) -> dict:
         """
-        更新数据库
+        Cập nhật database
 
         Args:
-            db_id: 数据库ID
-            name: 新名称
-            description: 新描述
-            llm_info: LLM配置信息（可选，仅用于 LightRAG 类型知识库）
+            db_id: ID database
+            name: Tên mới
+            description: Mô tả mới
+            llm_info: Thông tin cấu hình LLM (tùy chọn, chỉ dùng cho knowledge base loại LightRAG)
 
         Returns:
-            更新后的数据库信息
+            Thông tin database sau khi cập nhật
         """
         if db_id not in self.databases_meta:
-            raise ValueError(f"数据库 {db_id} 不存在")
+            raise KnowledgeBaseNotFoundError(db_id)
+
 
         self.databases_meta[db_id]["name"] = name
         self.databases_meta[db_id]["description"] = description
 
-        # 如果提供了 llm_info，则更新（仅针对 LightRAG 类型）
+        # Nếu cung cấp llm_info, thì cập nhật (chỉ dành cho loại LightRAG)
         if llm_info is not None:
             self.databases_meta[db_id]["llm_info"] = llm_info
 
@@ -527,10 +548,10 @@ class KnowledgeBase(ABC):
 
     def get_retrievers(self) -> dict[str, dict]:
         """
-        获取所有检索器
+        Lấy tất cả các retriever
 
         Returns:
-            检索器字典
+            Dictionary retriever
         """
         retrievers = {}
         for db_id, meta in self.databases_meta.items():
@@ -550,7 +571,7 @@ class KnowledgeBase(ABC):
         return retrievers
 
     def _load_metadata(self):
-        """加载元数据"""
+        """Tải metadata"""
         meta_file = os.path.join(self.work_dir, f"metadata_{self.kb_type}.json")
 
         if os.path.exists(meta_file):
@@ -562,7 +583,7 @@ class KnowledgeBase(ABC):
                 logger.info(f"Loaded {self.kb_type} metadata for {len(self.databases_meta)} databases")
             except Exception as e:
                 logger.error(f"Failed to load {self.kb_type} metadata: {e}")
-                # 尝试从备份恢复
+                # Thử khôi phục từ backup
                 backup_file = f"{meta_file}.backup"
                 if os.path.exists(backup_file):
                     try:
@@ -571,19 +592,19 @@ class KnowledgeBase(ABC):
                             self.databases_meta = data.get("databases", {})
                             self.files_meta = data.get("files", {})
                         logger.info(f"Loaded {self.kb_type} metadata from backup")
-                        # 恢复备份文件
+                        # Khôi phục file backup
                         shutil.copy2(backup_file, meta_file)
                         return
                     except Exception as backup_e:
                         logger.error(f"Failed to load backup: {backup_e}")
 
-                # 如果加载失败，初始化为空状态
+                # Nếu tải thất bại, khởi tạo trạng thái rỗng
                 logger.warning(f"Initializing empty {self.kb_type} metadata")
                 self.databases_meta = {}
                 self.files_meta = {}
 
     def _serialize_metadata(self, obj):
-        """递归序列化元数据中的 Pydantic 模型"""
+        """Đệ quy serialize các model Pydantic trong metadata"""
         if hasattr(obj, "dict"):
             return obj.dict()
         elif isinstance(obj, dict):
@@ -593,18 +614,24 @@ class KnowledgeBase(ABC):
         else:
             return obj
 
+    @retry_with_backoff(
+        max_attempts=3,
+        strategy=ExponentialBackoff(base=0.1, max_wait=1.0),
+        retry_on=(IOError, OSError),
+    )
     def _save_metadata(self):
-        """保存元数据"""
+
+        """Lưu metadata"""
         self._normalize_metadata_state()
         meta_file = os.path.join(self.work_dir, f"metadata_{self.kb_type}.json")
         backup_file = f"{meta_file}.backup"
 
         try:
-            # 创建简单备份
+            # Tạo backup đơn giản
             if os.path.exists(meta_file):
                 shutil.copy2(meta_file, backup_file)
 
-            # 准备数据并序列化 Pydantic 模型
+            # Chuẩn bị dữ liệu và serialize các model Pydantic
             data = {
                 "databases": self._serialize_metadata(self.databases_meta),
                 "files": self._serialize_metadata(self.files_meta),
@@ -612,7 +639,7 @@ class KnowledgeBase(ABC):
                 "updated_at": utc_isoformat(),
             }
 
-            # 原子性写入（使用临时文件）
+            # Ghi nguyên tử (sử dụng file tạm)
             with tempfile.NamedTemporaryFile(
                 mode="w", dir=os.path.dirname(meta_file), prefix=".tmp_", suffix=".json", delete=False
             ) as tmp_file:
@@ -624,7 +651,7 @@ class KnowledgeBase(ABC):
 
         except Exception as e:
             logger.error(f"Failed to save {self.kb_type} metadata: {e}")
-            # 尝试恢复备份
+            # Thử khôi phục backup
             if os.path.exists(backup_file):
                 try:
                     shutil.copy2(backup_file, meta_file)

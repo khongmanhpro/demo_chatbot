@@ -1,6 +1,6 @@
 """
-图片处理工具模块
-支持图片的格式转换、压缩、缩略图生成等功能
+Module công cụ xử lý hình ảnh
+Hỗ trợ chuyển đổi định dạng hình ảnh, nén, tạo thumbnail, v.v.
 """
 
 import base64
@@ -12,50 +12,50 @@ from src.utils import logger
 
 
 class ImageProcessor:
-    """图片处理类"""
+    """Lớp xử lý hình ảnh"""
 
-    # 支持的图片格式
+    # Các định dạng hình ảnh được hỗ trợ
     SUPPORTED_FORMATS = {"JPEG", "PNG", "WebP", "GIF", "BMP"}
 
-    # 最大文件大小（5MB）
+    # Kích thước file tối đa (5MB)
     MAX_FILE_SIZE = 5 * 1024 * 1024
 
-    # 缩略图尺寸
+    # Kích thước thumbnail
     THUMBNAIL_SIZE = (200, 200)
 
     def process_image(self, image_data: bytes, original_filename: str = "") -> dict:
         """
-        处理上传的图片
+        Xử lý hình ảnh đã upload
 
         Args:
-            image_data: 图片二进制数据
-            original_filename: 原始文件名
+            image_data: Dữ liệu binary của hình ảnh
+            original_filename: Tên file gốc
 
         Returns:
-            dict: 包含处理结果的字典
+            dict: Dictionary chứa kết quả xử lý
         """
         try:
-            # 验证图片格式
+            # Xác thực định dạng hình ảnh
             img_format, _ = self._validate_image_format(image_data)
             if img_format not in self.SUPPORTED_FORMATS:
-                raise ValueError(f"不支持的图片格式: {img_format}")
+                raise ValueError(f"Định dạng hình ảnh không được hỗ trợ: {img_format}")
 
-            # 加载图片
+            # Load hình ảnh
             with Image.open(io.BytesIO(image_data)) as img:
-                # 处理EXIF方向信息
+                # Xử lý thông tin hướng EXIF
                 img = self._fix_image_orientation(img)
 
-                # 生成缩略图
+                # Tạo thumbnail
                 thumbnail_data = self._generate_thumbnail(img)
 
-                # 压缩主图片（如果需要）
+                # Nén hình ảnh chính (nếu cần)
                 processed_data, final_format = self._compress_image(img, img_format)
 
-                # 转换为 base64
+                # Chuyển đổi sang base64
                 base64_data = base64.b64encode(processed_data).decode("utf-8")
                 base64_thumbnail = base64.b64encode(thumbnail_data).decode("utf-8")
 
-                # 获取图片信息
+                # Lấy thông tin hình ảnh
                 width, height = img.size
                 mime_type = f"image/{final_format.lower()}"
 
@@ -72,19 +72,19 @@ class ImageProcessor:
                 }
 
         except Exception as e:
-            logger.error(f"图片处理失败: {str(e)}")
+            logger.error(f"Xử lý hình ảnh thất bại: {str(e)}")
             return {"success": False, "error": str(e)}
 
     def _validate_image_format(self, image_data: bytes) -> tuple[str, str]:
-        """验证图片格式并返回格式信息"""
+        """Xác thực định dạng hình ảnh và trả về thông tin định dạng"""
         try:
             with Image.open(io.BytesIO(image_data)) as img:
                 return img.format, img.mode
         except Exception as e:
-            raise ValueError(f"无效的图片格式: {str(e)}")
+            raise ValueError(f"Định dạng hình ảnh không hợp lệ: {str(e)}")
 
     def _fix_image_orientation(self, img: Image.Image) -> Image.Image:
-        """根据EXIF信息修正图片方向"""
+        """Sửa hướng hình ảnh dựa trên thông tin EXIF"""
         try:
             if hasattr(img, "_getexif"):
                 exif = img._getexif()
@@ -99,31 +99,31 @@ class ImageProcessor:
                                 img = img.rotate(90, expand=True)
                             break
         except Exception as e:
-            logger.warning(f"修正图片方向失败，使用原始方向: {str(e)}")
+            logger.warning(f"Sửa hướng hình ảnh thất bại, sử dụng hướng gốc: {str(e)}")
 
         return img
 
     def _generate_thumbnail(self, img: Image.Image) -> bytes:
-        """生成缩略图"""
+        """Tạo thumbnail"""
         try:
-            # 创建副本以避免修改原图
+            # Tạo bản sao để tránh sửa đổi hình ảnh gốc
             thumbnail = img.copy()
 
-            # 转换为RGB模式（处理RGBA等格式）
+            # Chuyển đổi sang chế độ RGB (xử lý các định dạng RGBA, v.v.)
             if thumbnail.mode != "RGB":
                 thumbnail = thumbnail.convert("RGB")
 
-            # 生成缩略图，保持宽高比
+            # Tạo thumbnail, giữ tỷ lệ khung hình
             thumbnail.thumbnail(self.THUMBNAIL_SIZE, Image.Resampling.LANCZOS)
 
-            # 转换为JPEG格式
+            # Chuyển đổi sang định dạng JPEG
             with io.BytesIO() as output:
                 thumbnail.save(output, format="JPEG", quality=85, optimize=True)
                 return output.getvalue()
 
         except Exception as e:
-            logger.error(f"生成缩略图失败: {str(e)}")
-            # 如果缩略图生成失败，返回一个1x1的透明图片
+            logger.error(f"Tạo thumbnail thất bại: {str(e)}")
+            # Nếu tạo thumbnail thất bại, trả về một hình ảnh trong suốt 1x1
             with io.BytesIO() as output:
                 empty_img = Image.new("RGB", (1, 1), color="white")
                 empty_img.save(output, format="JPEG", quality=85)
@@ -131,38 +131,38 @@ class ImageProcessor:
 
     def _compress_image(self, img: Image.Image, original_format: str) -> tuple[bytes, str]:
         """
-        压缩图片，如果超过大小限制
+        Nén hình ảnh, nếu vượt quá giới hạn kích thước
 
         Args:
-            img: PIL Image对象
-            original_format: 原始格式
+            img: Đối tượng PIL Image
+            original_format: Định dạng gốc
 
         Returns:
-            Tuple[bytes, str]: (压缩后的图片数据, 最终格式)
+            Tuple[bytes, str]: (Dữ liệu hình ảnh đã nén, Định dạng cuối cùng)
         """
-        # 创建副本
+        # Tạo bản sao
         processed_img = img.copy()
 
-        # 转换为RGB模式（如果需要）
+        # Chuyển đổi sang chế độ RGB (nếu cần)
         if processed_img.mode in ("RGBA", "LA", "P"):
             processed_img = processed_img.convert("RGB")
 
-        # 尝试保持原始格式，但优先使用JPEG（更好的压缩）
+        # Cố gắng giữ định dạng gốc, nhưng ưu tiên sử dụng JPEG (nén tốt hơn)
         target_format = "JPEG" if original_format != "PNG" else "PNG"
 
-        # 初始质量设置
+        # Thiết lập chất lượng ban đầu
         quality = 85
 
         with io.BytesIO() as output:
-            # 第一次保存以检查大小
+            # Lưu lần đầu để kiểm tra kích thước
             processed_img.save(output, format=target_format, quality=quality, optimize=True)
             compressed_data = output.getvalue()
 
-            # 如果文件大小合适，直接返回
+            # Nếu kích thước file phù hợp, trả về trực tiếp
             if len(compressed_data) <= self.MAX_FILE_SIZE:
                 return compressed_data, target_format
 
-            # 如果文件太大，逐步降低质量
+            # Nếu file quá lớn, giảm chất lượng từng bước
             while len(compressed_data) > self.MAX_FILE_SIZE and quality > 10:
                 quality -= 10
                 output.seek(0)
@@ -170,9 +170,9 @@ class ImageProcessor:
                 processed_img.save(output, format=target_format, quality=quality, optimize=True)
                 compressed_data = output.getvalue()
 
-            # 如果质量降到最低仍然太大，尝试缩小尺寸
+            # Nếu chất lượng giảm xuống mức tối thiểu vẫn quá lớn, thử giảm kích thước
             if len(compressed_data) > self.MAX_FILE_SIZE:
-                # 逐步缩小尺寸
+                # Giảm kích thước từng bước
                 scale_factor = 0.9
                 while len(compressed_data) > self.MAX_FILE_SIZE and scale_factor > 0.3:
                     new_width = int(processed_img.width * scale_factor)
@@ -189,19 +189,19 @@ class ImageProcessor:
             return compressed_data, target_format
 
 
-# 全局实例
+# Instance toàn cục
 image_processor = ImageProcessor()
 
 
 def process_uploaded_image(image_data: bytes, filename: str = "") -> dict:
     """
-    处理上传的图片（便捷函数）
+    Xử lý hình ảnh đã upload (hàm tiện ích)
 
     Args:
-        image_data: 图片二进制数据
-        filename: 文件名
+        image_data: Dữ liệu binary của hình ảnh
+        filename: Tên file
 
     Returns:
-        dict: 处理结果
+        dict: Kết quả xử lý
     """
     return image_processor.process_image(image_data, filename)

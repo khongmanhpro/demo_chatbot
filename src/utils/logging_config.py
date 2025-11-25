@@ -10,24 +10,24 @@ LOG_FILE = f"{SAVE_DIR}/logs/yuxi-{DATETIME}.log"
 
 
 def setup_logger(name, level="DEBUG", console=True):
-    """使用 loguru 设置日志记录器"""
-    os.makedirs(f"{SAVE_DIR}/logs", exist_ok=True)  # 创建日志目录
+    """Thiết lập logger sử dụng loguru"""
+    os.makedirs(f"{SAVE_DIR}/logs", exist_ok=True)  # Tạo thư mục logs
 
-    # 移除默认的 handler
+    # Xóa handler mặc định
     loguru_logger.remove()
 
-    # 添加文件日志（无颜色）
+    # Thêm file log (không màu)
     loguru_logger.add(
         LOG_FILE,
         level=level,
         format="{time:YYYY-MM-DD HH:mm:ss} - {level} - {file}:{line} - {message}",
         encoding="utf-8",
-        rotation="10 MB",  # 文件大小达到 10MB 时轮转
-        retention="30 days",  # 保留30天的日志
-        compression="zip",  # 压缩旧日志文件
+        rotation="10 MB",  # Rotate khi file đạt 10MB
+        retention="30 days",  # Giữ logs trong 30 ngày
+        compression="zip",  # Nén các file log cũ
     )
 
-    # 添加控制台日志（有颜色）
+    # Thêm console log (có màu)
     if console:
         loguru_logger.add(
             lambda msg: print(msg, end=""),
@@ -44,7 +44,7 @@ def setup_logger(name, level="DEBUG", console=True):
     return loguru_logger
 
 
-# 设置根日志记录器
+# Thiết lập root logger
 logger = setup_logger("Yuxi")
 
 __all__ = ["logger"]

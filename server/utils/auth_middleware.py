@@ -4,26 +4,22 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 from sqlalchemy.orm import Session
-
 from src.storage.db.manager import db_manager
 from src.storage.db.models import User
 from server.utils.auth_utils import AuthUtils
 
-# 定义OAuth2密码承载器，指定token URL
+# Định nghĩa OAuth2 password bearer, chỉ định token URL
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token", auto_error=False)
-
-# 公开路径列表，无需登录即可访问
+# Danh sách đường dẫn public, không cần đăng nhập để truy cập
 PUBLIC_PATHS = [
-    r"^/api/auth/token$",  # 登录
-    r"^/api/auth/check-first-run$",  # 检查是否首次运行
-    r"^/api/auth/initialize$",  # 初始化系统
+    r"^/api/auth/token$",  # Đăng nhập
+    r"^/api/auth/check-first-run$",  # Kiểm tra lần chạy đầu tiên
+    r"^/api/auth/initialize$",  # Khởi tạo hệ thống
     r"^/api$",  # Health Check
     r"^/api/system/health$",  # Health Check
-    r"^/api/system/info$",  # 获取系统信息配置
+    r"^/api/system/info$",  # Lấy cấu hình thông tin hệ thống
 ]
-
-
-# 获取数据库会话
+# Lấy database session
 def get_db():
     db = db_manager.get_session()
     try:
@@ -32,36 +28,56 @@ def get_db():
         db.close()
 
 
-# 获取当前用户
+# Lấy user hiện tại
 async def get_current_user(token: str | None = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="无效的凭证",
+        detail="Credential không hợp lệ",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    # 允许无token访问公开路径
+    # Cho phép truy cập đường dẫn public không cần token
     if token is None:
         return None
 
     try:
-        # 验证token
+        # Xác thực token
         payload = AuthUtils.verify_access_token(token)
         user_id = payload.get("sub")
         if user_id is None:
             raise credentials_exception
+        
+        # Kiểm tra xem có phải agent token không
+        token_type = payload.get("type")
+        if token_type == "agent_token":
+            # Agent token không cần tìm user trong database
+            # Tạo một mock user object để tương thích với code hiện tại
+            # Agent token có sub dạng "agent_{agent_id}"
+            agent_id = user_id.replace("agent_", "") if user_id.startswith("agent_") else user_id
+            # Tạo một User object giả với role "agent" để bypass các kiểm tra
+            # Lưu ý: Đây là workaround, trong tương lai có thể cần refactor
+            mock_user = User(
+                id=-1,  # ID đặc biệt cho agent token
+                username=f"agent_{agent_id}",
+                user_id=f"agent_{agent_id}",
+                password_hash="",  # Không cần password cho agent token
+                role="agent",  # Role đặc biệt
+                is_deleted=0
+            )
+            return mock_user
+        
     except JWTError:
         raise credentials_exception
     except ValueError as e:
-        # 捕获AuthUtils.verify_access_token可能抛出的ValueError
-        # 例如令牌过期或无效
+        # Bắt ValueError có thể được ném bởi AuthUtils.verify_access_token
+        # Ví dụ token hết hạn hoặc không hợp lệ
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(e),  # 将错误信息直接传递给客户端
+            detail=str(e),  # Truyền thông báo lỗi trực tiếp cho client
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # 查找用户
+    # Tìm user trong database (cho user token thông thường)
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise credentials_exception
@@ -69,40 +85,38 @@ async def get_current_user(token: str | None = Depends(oauth2_scheme), db: Sessi
     return user
 
 
-# 获取已登录用户（抛出401如果未登录）
+# Lấy user đã đăng nhập (ném 401 nếu chưa đăng nhập)
 async def get_required_user(user: User | None = Depends(get_current_user)):
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="请登录后再访问",
+            detail="Vui lòng đăng nhập trước khi truy cập",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
 
-
-# 获取管理员用户
+# Lấy user admin
 async def get_admin_user(current_user: User = Depends(get_required_user)):
     if current_user.role not in ["admin", "superadmin"]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="需要管理员权限",
+            detail="Cần quyền admin",
         )
     return current_user
 
-
-# 获取超级管理员用户
+# Lấy user superadmin
 async def get_superadmin_user(current_user: User = Depends(get_required_user)):
     if current_user.role != "superadmin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="需要超级管理员权限",
+            detail="Cần quyền superadmin",
         )
     return current_user
 
 
-# 检查路径是否为公开路径
+# Kiểm tra đường dẫn có phải public path không
 def is_public_path(path: str) -> bool:
-    path = path.rstrip("/")  # 去除尾部斜杠以便于匹配
+    path = path.rstrip("/")  # Xóa dấu gạch chéo ở cuối để dễ match
     for pattern in PUBLIC_PATHS:
         if re.match(pattern, path):
             return True

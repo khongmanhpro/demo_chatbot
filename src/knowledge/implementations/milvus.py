@@ -22,58 +22,58 @@ MILVUS_AVAILABLE = True
 
 
 class MilvusKB(KnowledgeBase):
-    """基于 Milvus 的生产级向量库"""
+    """Vector database cấp production dựa trên Milvus"""
 
     def __init__(self, work_dir: str, **kwargs):
         """
-        初始化 Milvus 知识库
+        Khởi tạo knowledge base Milvus
 
         Args:
-            work_dir: 工作目录
-            **kwargs: 其他配置参数
+            work_dir: Thư mục làm việc
+            **kwargs: Các tham số cấu hình khác
         """
         super().__init__(work_dir)
 
         if not MILVUS_AVAILABLE:
             raise ImportError("pymilvus is not installed. Please install it with: pip install pymilvus")
 
-        # Milvus 配置
+        # Cấu hình Milvus
         # self.milvus_host = kwargs.get('milvus_host', os.getenv('MILVUS_HOST', 'localhost'))
         # self.milvus_port = kwargs.get('milvus_port', int(os.getenv('MILVUS_PORT', '19530')))
         self.milvus_token = kwargs.get("milvus_token", os.getenv("MILVUS_TOKEN") or "")
         self.milvus_uri = kwargs.get("milvus_uri", os.getenv("MILVUS_URI") or "http://localhost:19530")
         self.milvus_db = kwargs.get("milvus_db") or "yuxi_know"
 
-        # 连接名称
+        # Tên kết nối
         self.connection_alias = f"milvus_{hashstr(work_dir, 6)}"
 
-        # 存储集合映射 {db_id: Collection}
+        # Lưu trữ mapping collection {db_id: Collection}
         self.collections: dict[str, Any] = {}
 
-        # 分块配置
+        # Cấu hình chunking
         self.chunk_size = kwargs.get("chunk_size", 1000)
         self.chunk_overlap = kwargs.get("chunk_overlap", 200)
 
-        # 元数据锁
+        # Lock metadata
         self._metadata_lock = asyncio.Lock()
 
-        # 初始化连接
+        # Khởi tạo kết nối
         self._init_connection()
 
         logger.info("MilvusKB initialized")
 
     @property
     def kb_type(self) -> str:
-        """知识库类型标识"""
+        """Nhận dạng loại knowledge base"""
         return "milvus"
 
     def _init_connection(self):
-        """初始化 Milvus 连接"""
+        """Khởi tạo kết nối Milvus"""
         try:
-            # 连接到 Milvus
+            # Kết nối đến Milvus
             connections.connect(alias=self.connection_alias, uri=self.milvus_uri, token=self.milvus_token)
 
-            # 创建数据库（如果不存在）
+            # Tạo database (nếu chưa tồn tại)
             try:
                 if self.milvus_db not in db.list_database():
                     db.create_database(self.milvus_db)
@@ -88,7 +88,7 @@ class MilvusKB(KnowledgeBase):
             raise
 
     async def _create_kb_instance(self, db_id: str, kb_config: dict) -> Any:
-        """创建 Milvus 集合"""
+        """Tạo collection Milvus"""
         logger.info(f"Creating Milvus collection for {db_id}")
 
         if db_id not in self.databases_meta:
@@ -98,11 +98,11 @@ class MilvusKB(KnowledgeBase):
         collection_name = db_id
 
         try:
-            # 检查集合是否存在
+            # Kiểm tra collection có tồn tại không
             if utility.has_collection(collection_name, using=self.connection_alias):
                 collection = Collection(name=collection_name, using=self.connection_alias)
 
-                # 检查嵌入模型是否匹配
+                # Kiểm tra xem embedding model có khớp không
                 description = collection.description
                 expected_model = getattr(embed_info, "name", "default") if embed_info else "default"
 
@@ -116,11 +116,11 @@ class MilvusKB(KnowledgeBase):
                 raise Exception("Collection not found, creating new one")
 
         except Exception:
-            # 创建新集合
+            # Tạo collection mới
             embedding_dim = getattr(embed_info, "dimension", 1024) if embed_info else 1024
             model_name = getattr(embed_info, "name", "default") if embed_info else "default"
 
-            # 定义集合Schema
+            # Định nghĩa Schema collection
             fields = [
                 FieldSchema(name="id", dtype=DataType.VARCHAR, max_length=100, is_primary=True),
                 FieldSchema(name="content", dtype=DataType.VARCHAR, max_length=65535),
@@ -135,10 +135,10 @@ class MilvusKB(KnowledgeBase):
                 fields=fields, description=f"Knowledge base collection for {db_id} using {model_name}"
             )
 
-            # 创建集合
+            # Tạo collection
             collection = Collection(name=collection_name, schema=schema, using=self.connection_alias)
 
-            # 创建索引
+            # Tạo index
             index_params = {"metric_type": "COSINE", "index_type": "IVF_FLAT", "params": {"nlist": 1024}}
             collection.create_index("embedding", index_params)
 
@@ -147,7 +147,7 @@ class MilvusKB(KnowledgeBase):
         return collection
 
     async def _initialize_kb_instance(self, instance: Any) -> None:
-        """初始化 Milvus 集合（加载到内存）"""
+        """Khởi tạo collection Milvus (tải vào bộ nhớ)"""
         try:
             instance.load()
             logger.info("Milvus collection loaded into memory")
@@ -155,7 +155,7 @@ class MilvusKB(KnowledgeBase):
             logger.warning(f"Failed to load collection into memory: {e}")
 
     def _get_async_embedding_function(self, embed_info: dict):
-        """获取 embedding 函数"""
+        """Lấy hàm embedding"""
         config_dict = get_embedding_config(embed_info)
         embedding_model = OtherEmbedding(
             model=config_dict.get("model"),
@@ -166,7 +166,7 @@ class MilvusKB(KnowledgeBase):
         return partial(embedding_model.abatch_encode, batch_size=40)
 
     def _get_embedding_function(self, embed_info: dict):
-        """获取 embedding 函数"""
+        """Lấy hàm embedding"""
         config_dict = get_embedding_config(embed_info)
         embedding_model = OtherEmbedding(
             model=config_dict.get("model"),
@@ -177,7 +177,7 @@ class MilvusKB(KnowledgeBase):
         return partial(embedding_model.batch_encode, batch_size=40)
 
     async def _get_milvus_collection(self, db_id: str):
-        """获取或创建 Milvus 集合"""
+        """Lấy hoặc tạo collection Milvus"""
         if db_id in self.collections:
             return self.collections[db_id]
 
@@ -185,7 +185,7 @@ class MilvusKB(KnowledgeBase):
             return None
 
         try:
-            # 创建集合
+            # Tạo collection
             collection = await self._create_kb_instance(db_id, {})
             await self._initialize_kb_instance(collection)
 
@@ -198,20 +198,20 @@ class MilvusKB(KnowledgeBase):
             return None
 
     def _split_text_into_chunks(self, text: str, file_id: str, filename: str, params: dict) -> list[dict]:
-        """将文本分割成块"""
-        # 检查是否使用QA分割模式
+        """Chia văn bản thành các khối"""
+        # Kiểm tra xem có sử dụng chế độ chia QA không
         use_qa_split = params.get("use_qa_split", False)
 
         if use_qa_split:
-            # 使用QA分割模式
+            # Sử dụng chế độ chia QA
             qa_separator = params.get("qa_separator", "\n\n\n")
             return split_text_into_qa_chunks(text, file_id, filename, qa_separator, params)
         else:
-            # 使用传统分割模式
+            # Sử dụng chế độ chia truyền thống
             return split_text_into_chunks(text, file_id, filename, params)
 
     async def add_content(self, db_id: str, items: list[str], params: dict | None = {}) -> list[dict]:
-        """添加内容（文件/URL）"""
+        """Thêm nội dung (file/URL)"""
         if db_id not in self.databases_meta:
             raise ValueError(f"Database {db_id} not found")
 
@@ -238,11 +238,11 @@ class MilvusKB(KnowledgeBase):
 
             file_record["file_id"] = file_id
 
-            # 添加到处理队列
+            # Thêm vào hàng đợi xử lý
             self._add_to_processing_queue(file_id)
 
             try:
-                # 确保params中包含db_id（ZIP文件处理需要）
+                # Đảm bảo params chứa db_id (cần cho xử lý file ZIP)
                 if params is None:
                     params = {}
                 params["db_id"] = db_id
@@ -280,16 +280,16 @@ class MilvusKB(KnowledgeBase):
                     self.files_meta[file_id]["status"] = "done"
                     self._save_metadata()
                 file_record["status"] = "done"
-                # 从处理队列中移除
+                # Xóa khỏi hàng đợi xử lý
                 self._remove_from_processing_queue(file_id)
 
             except Exception as e:
-                logger.error(f"处理{content_type} {item} 失败: {e}, {traceback.format_exc()}")
+                logger.error(f"Lỗi khi xử lý {content_type} {item}: {e}, {traceback.format_exc()}")
                 async with self._metadata_lock:
                     self.files_meta[file_id]["status"] = "failed"
                     self._save_metadata()
                 file_record["status"] = "failed"
-                # 从处理队列中移除
+                # Xóa khỏi hàng đợi xử lý
                 self._remove_from_processing_queue(file_id)
             finally:
                 pass
@@ -299,7 +299,7 @@ class MilvusKB(KnowledgeBase):
         return processed_items_info
 
     async def update_content(self, db_id: str, file_ids: list[str], params: dict | None = None) -> list[dict]:
-        """更新内容 - 根据file_ids重新解析文件并更新向量库"""
+        """Cập nhật nội dung - Phân tích lại file theo file_ids và cập nhật vector database"""
         if db_id not in self.databases_meta:
             raise ValueError(f"Database {db_id} not found")
 
@@ -310,14 +310,14 @@ class MilvusKB(KnowledgeBase):
         embed_info = self.databases_meta[db_id].get("embed_info", {})
         embedding_function = self._get_async_embedding_function(embed_info)
 
-        # 处理默认参数
+        # Xử lý tham số mặc định
         if params is None:
             params = {}
         content_type = params.get("content_type", "file")
         processed_items_info = []
 
         for file_id in file_ids:
-            # 从元数据中获取文件信息
+            # Lấy thông tin file từ metadata
             async with self._metadata_lock:
                 if file_id not in self.files_meta:
                     logger.warning(f"File {file_id} not found in metadata, skipping")
@@ -331,26 +331,26 @@ class MilvusKB(KnowledgeBase):
                     logger.warning(f"File path not found for {file_id}, skipping")
                     continue
 
-            # 添加到处理队列
+            # Thêm vào hàng đợi xử lý
             self._add_to_processing_queue(file_id)
 
             try:
-                # 更新状态为处理中
+                # Cập nhật trạng thái thành đang xử lý
                 async with self._metadata_lock:
                     self.files_meta[file_id]["processing_params"] = params.copy()
                     self.files_meta[file_id]["status"] = "processing"
                     self._save_metadata()
 
-                # 重新解析文件为 markdown
+                # Phân tích lại file thành markdown
                 if content_type == "file":
                     markdown_content = await process_file_to_markdown(file_path, params=params)
                 else:
                     markdown_content = await process_url_to_markdown(file_path, params=params)
 
-                # 先删除现有的 Milvus 数据（仅删除chunks，保留元数据）
+                # Xóa dữ liệu Milvus hiện có trước (chỉ xóa chunks, giữ lại metadata)
                 await self.delete_file_chunks_only(db_id, file_id)
 
-                # 重新生成 chunks
+                # Tạo lại chunks
                 chunks = self._split_text_into_chunks(markdown_content, file_id, filename, params)
                 logger.info(f"Split {filename} into {len(chunks)} chunks")
 
@@ -375,30 +375,30 @@ class MilvusKB(KnowledgeBase):
 
                 logger.info(f"Updated {content_type} {file_path} in Milvus. Done.")
 
-                # 更新元数据状态
+                # Cập nhật trạng thái metadata
                 async with self._metadata_lock:
                     self.files_meta[file_id]["status"] = "done"
                     self._save_metadata()
 
-                # 从处理队列中移除
+                # Xóa khỏi hàng đợi xử lý
                 self._remove_from_processing_queue(file_id)
 
-                # 返回更新后的文件信息
+                # Trả về thông tin file sau khi cập nhật
                 updated_file_meta = file_meta.copy()
                 updated_file_meta["status"] = "done"
                 updated_file_meta["file_id"] = file_id
                 processed_items_info.append(updated_file_meta)
 
             except Exception as e:
-                logger.error(f"更新{content_type} {file_path} 失败: {e}, {traceback.format_exc()}")
+                logger.error(f"Lỗi khi cập nhật {content_type} {file_path}: {e}, {traceback.format_exc()}")
                 async with self._metadata_lock:
                     self.files_meta[file_id]["status"] = "failed"
                     self._save_metadata()
 
-                # 从处理队列中移除
+                # Xóa khỏi hàng đợi xử lý
                 self._remove_from_processing_queue(file_id)
 
-                # 返回失败的文件信息
+                # Trả về thông tin file thất bại
                 failed_file_meta = file_meta.copy()
                 failed_file_meta["status"] = "failed"
                 failed_file_meta["file_id"] = file_id
@@ -407,7 +407,7 @@ class MilvusKB(KnowledgeBase):
         return processed_items_info
 
     async def aquery(self, query_text: str, db_id: str, **kwargs) -> list[dict]:
-        """异步查询知识库"""
+        """Truy vấn knowledge base bất đồng bộ"""
         collection = await self._get_milvus_collection(db_id)
         if not collection:
             raise ValueError(f"Database {db_id} not found")
@@ -457,7 +457,7 @@ class MilvusKB(KnowledgeBase):
 
                 entity = hit.entity
                 metadata = {
-                    "source": entity.get("source", "未知来源"),
+                    "source": entity.get("source", "Nguồn không xác định"),
                     "chunk_id": entity.get("chunk_id"),
                     "file_id": entity.get("file_id"),
                     "chunk_index": entity.get("chunk_index"),
@@ -506,11 +506,11 @@ class MilvusKB(KnowledgeBase):
             return []
 
     async def delete_file_chunks_only(self, db_id: str, file_id: str) -> None:
-        """仅删除文件的chunks数据，保留元数据（用于更新操作）"""
+        """Chỉ xóa dữ liệu chunks của file, giữ lại metadata (dùng cho thao tác cập nhật)"""
         collection = await self._get_milvus_collection(db_id)
 
         if collection:
-            # 先查询文件是否存在，避免不必要的删除操作
+            # Kiểm tra file có tồn tại trước, tránh thao tác xóa không cần thiết
             try:
                 expr = f'file_id == "{file_id}"'
                 results = collection.query(expr=expr, output_fields=["id"], limit=1)
@@ -518,7 +518,7 @@ class MilvusKB(KnowledgeBase):
                 if not results:
                     logger.info(f"File {file_id} not found in Milvus, skipping delete operation")
                 else:
-                    # 只有在文件确实存在时才执行删除
+                    # Chỉ thực hiện xóa khi file thực sự tồn tại
                     def _delete_from_milvus():
                         try:
                             collection.delete(expr)
@@ -529,45 +529,45 @@ class MilvusKB(KnowledgeBase):
                     await asyncio.to_thread(_delete_from_milvus)
             except Exception as e:
                 logger.error(f"Error checking file existence in Milvus: {e}")
-        # 注意：这里不删除 files_meta[file_id]，保留元数据用于后续操作
+        # Lưu ý: Ở đây không xóa files_meta[file_id], giữ lại metadata cho các thao tác tiếp theo
 
     async def delete_file(self, db_id: str, file_id: str) -> None:
-        """删除文件（包括元数据）"""
-        # 先删除 Milvus 中的 chunks 数据
+        """Xóa file (bao gồm metadata)"""
+        # Xóa dữ liệu chunks trong Milvus trước
         await self.delete_file_chunks_only(db_id, file_id)
 
-        # 使用锁确保元数据操作的原子性
+        # Sử dụng lock để đảm bảo tính nguyên tử của thao tác metadata
         async with self._metadata_lock:
             if file_id in self.files_meta:
                 del self.files_meta[file_id]
                 self._save_metadata()
 
     async def get_file_basic_info(self, db_id: str, file_id: str) -> dict:
-        """获取文件基本信息（仅元数据）"""
+        """Lấy thông tin cơ bản file (chỉ metadata)"""
         if file_id not in self.files_meta:
             raise Exception(f"File not found: {file_id}")
 
         return {"meta": self.files_meta[file_id]}
 
     async def get_file_content(self, db_id: str, file_id: str) -> dict:
-        """获取文件内容信息（chunks和lines）"""
+        """Lấy thông tin nội dung file (chunks và lines)"""
         if file_id not in self.files_meta:
             raise Exception(f"File not found: {file_id}")
 
-        # 使用 Milvus 获取chunks
+        # Sử dụng Milvus để lấy chunks
         content_info = {"lines": []}
         collection = await self._get_milvus_collection(db_id)
         if collection:
             try:
-                # 查询文档的所有chunks
+                # Truy vấn tất cả chunks của tài liệu
                 expr = f'file_id == "{file_id}"'
                 results = collection.query(
                     expr=expr,
                     output_fields=["content", "chunk_id", "chunk_index"],
-                    limit=10000,  # 假设单个文件不会超过10000个chunks
+                    limit=10000,  # Giả định một file không vượt quá 10000 chunks
                 )
 
-                # 构建chunks数据
+                # Xây dựng dữ liệu chunks
                 doc_chunks = []
                 for result in results:
                     chunk_data = {
@@ -577,7 +577,7 @@ class MilvusKB(KnowledgeBase):
                     }
                     doc_chunks.append(chunk_data)
 
-                # 按 chunk_order_index 排序
+                # Sắp xếp theo chunk_order_index
                 doc_chunks.sort(key=lambda x: x.get("chunk_order_index", 0))
                 content_info["lines"] = doc_chunks
                 return content_info
@@ -590,18 +590,18 @@ class MilvusKB(KnowledgeBase):
         return content_info
 
     async def get_file_info(self, db_id: str, file_id: str) -> dict:
-        """获取文件完整信息（基本信息+内容信息）- 保持向后兼容"""
+        """Lấy thông tin đầy đủ file (thông tin cơ bản + thông tin nội dung) - Giữ tương thích ngược"""
         if file_id not in self.files_meta:
             raise Exception(f"File not found: {file_id}")
 
-        # 合并基本信息和内容信息
+        # Hợp nhất thông tin cơ bản và thông tin nội dung
         basic_info = await self.get_file_basic_info(db_id, file_id)
         content_info = await self.get_file_content(db_id, file_id)
 
         return {**basic_info, **content_info}
 
     def delete_database(self, db_id: str) -> dict:
-        """删除数据库，同时清除Milvus中的集合"""
+        """Xóa database, đồng thời xóa collection trong Milvus"""
         # Drop Milvus collection
         try:
             if utility.has_collection(db_id, using=self.connection_alias):
@@ -612,11 +612,11 @@ class MilvusKB(KnowledgeBase):
         except Exception as e:
             logger.error(f"Failed to drop Milvus collection {db_id}: {e}")
 
-        # Call base method to delete local files and metadata
+        # Gọi phương thức base để xóa file local và metadata
         return super().delete_database(db_id)
 
     def __del__(self):
-        """清理连接"""
+        """Dọn dẹp kết nối"""
         try:
             if hasattr(self, "connection_alias"):
                 connections.disconnect(self.connection_alias)

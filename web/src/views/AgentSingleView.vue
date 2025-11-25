@@ -1,11 +1,11 @@
 <template>
   <div class="agent-single-view">
-    <!-- 智能体聊天界面 -->
+    <!-- Giao diện trò chuyện Agent -->
     <AgentChatComponent ref="chatComponentRef" :agent-id="agentId" :single-mode="true">
       <template #header-right>
         <div type="button" class="agent-nav-btn" @click="handleShareChat">
           <Share2 size="18" class="nav-btn-icon" />
-          <span class="text">分享</span>
+          <span class="text">Chia sẻ</span>
         </div>
         <UserInfoComponent />
       </template>
@@ -32,7 +32,7 @@ const handleShareChat = async () => {
     const exportData = chatComponentRef.value?.getExportPayload?.();
 
     if (!exportData) {
-      message.warning('当前没有可导出的对话内容');
+      message.warning('Hiện không có nội dung hội thoại để xuất');
       return;
     }
 
@@ -40,15 +40,15 @@ const handleShareChat = async () => {
     const hasOngoingMessages = Boolean(exportData.onGoingMessages?.length);
 
     if (!hasMessages && !hasOngoingMessages) {
-      message.warning('当前对话暂无内容可导出，请先进行对话');
+      message.warning('Hiện chưa có nội dung hội thoại để xuất, vui lòng trò chuyện trước');
       return;
     }
 
     const result = await ChatExporter.exportToHTML(exportData);
-    message.success(`对话已导出为HTML文件: ${result.filename}`);
+    message.success(`Đã xuất hội thoại thành file HTML: ${result.filename}`);
   } catch (error) {
-    if (error?.message?.includes('没有可导出的对话内容')) {
-      message.warning('当前对话暂无内容可导出，请先进行对话');
+    if (error?.message?.includes('không có nội dung hội thoại để xuất')) {
+      message.warning('Hiện chưa có nội dung hội thoại để xuất, vui lòng trò chuyện trước');
       return;
     }
     handleChatError(error, 'export');
@@ -73,7 +73,7 @@ const handleShareChat = async () => {
   z-index: 10;
 }
 
-// 侧边栏样式
+// Style thanh bên
 .sidebar {
   // position: absolute;
   left: 0;

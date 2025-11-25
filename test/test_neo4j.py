@@ -6,20 +6,20 @@ from neo4j.exceptions import AuthError, ServiceUnavailable
 
 def check_neo4j_status(uri="bolt://localhost:7687", username="neo4j", password="0123456789"):
     """
-    检查 Neo4j 数据库是否可以连接并正常工作。
+    Kiểm tra xem database Neo4j có thể kết nối và hoạt động bình thường không.
 
-    参数:
-        uri (str): Neo4j 的 URI，默认为 "bolt://localhost:7687"
-        username (str): 数据库用户名，默认为 "neo4j"
-        password (str): 数据库密码，默认为 "0123456789"
+    Tham số:
+        uri (str): URI của Neo4j, mặc định là "bolt://localhost:7687"
+        username (str): Username database, mặc định là "neo4j"
+        password (str): Password database, mặc định là "0123456789"
 
-    返回:
-        str: "OK" 表示连接成功，"UNAVAILABLE" 表示服务不可用，"AUTH_FAILED" 表示认证失败。
+    Trả về:
+        str: "OK" nghĩa là kết nối thành công, "UNAVAILABLE" nghĩa là service không khả dụng, "AUTH_FAILED" nghĩa là xác thực thất bại.
     """
     try:
         driver = GraphDatabase.driver(uri, auth=(username, password))
         with driver.session() as session:
-            # 简单的查询来测试连接
+            # Query đơn giản để test kết nối
             result = session.run("RETURN 1")
             if result.single()[0] == 1:
                 return "OK"
@@ -28,10 +28,10 @@ def check_neo4j_status(uri="bolt://localhost:7687", username="neo4j", password="
     except AuthError:
         return "AUTH_FAILED"
     finally:
-        # 确保关闭驱动
+        # Đảm bảo đóng driver
         driver.close()
 
 
-# 测试函数
+# Hàm test
 status = check_neo4j_status()
 print(f"Neo4j status: {status}")
