@@ -12,6 +12,7 @@ from src.agents.common.middlewares import (
 
 from .context import Context
 from .tools import get_tools
+from .quick_responses import get_quick_response
 from src.knowledge.redis_cache import get_redis_cache
 from src.utils import logger
 from langchain.messages import AIMessageChunk
@@ -63,7 +64,7 @@ class InsuranceAdvisorAgent(BaseAgent):
         return graph
 
     async def stream_messages(self, messages: list[str], input_context=None, **kwargs):
-        """Override stream_messages with semantic caching"""
+        """Override stream_messages with quick responses + caching"""
         if not messages:
             async for item in super().stream_messages(messages, input_context, **kwargs):
                 yield item
@@ -74,7 +75,17 @@ class InsuranceAdvisorAgent(BaseAgent):
             query = query.content
         query = str(query)
 
-        # Try Redis cache
+        # 1. Try quick response (instant, no KB query)
+        quick_answer = get_quick_response(query)
+        if quick_answer:
+            logger.info(f"⚡ Quick response: {query[:50]}...")
+            chunk_size = 50
+            for i in range(0, len(quick_answer), chunk_size):
+                yield AIMessageChunk(content=quick_answer[i:i+chunk_size]), {"quick": True}
+                await asyncio.sleep(0.003)
+            return
+
+        # 2. Try Redis cache
         prompt_hash = hashlib.md5(self.context_schema.system_prompt.encode()).hexdigest()
         metadata_filter = {"prompt_version": prompt_hash}
         

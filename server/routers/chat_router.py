@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import traceback
 import uuid
 
@@ -436,6 +437,41 @@ async def get_single_agent(agent_id: str, current_user: User = Depends(get_requi
         raise HTTPException(status_code=500, detail=f"Lỗi khi lấy thông tin agent: {str(e)}")
 
 
+@chat.post("/public/agent/{agent_id}")
+async def chat_agent_public(
+    agent_id: str,
+    request: Request,
+    query: str = Body(...),
+    config: dict = Body({}),
+    meta: dict = Body({}),
+    image_content: str | None = Body(None),
+    x_api_key: str = Body(..., description="API Key để xác thực (VD: sk-insurance-advisor-prod-2024)"),
+    db: Session = Depends(get_db),
+):
+    """
+    Public endpoint - Không cần đăng nhập
+    
+    Sử dụng agent với API key (dành cho backend integration)
+    
+    **API Key:** Lấy từ admin hoặc file .env
+    """
+    start_time = asyncio.get_event_loop().time()
+    
+    # Verify API key từ env
+    expected_key = os.getenv(f"AGENT_API_KEY_{agent_id.upper()}")
+    if not expected_key or x_api_key != expected_key:
+        raise HTTPException(status_code=401, detail="API key không hợp lệ")
+    
+    # Tạo mock user
+    current_user = User(id=-1, username=f"api_{agent_id}", user_id=f"api_{agent_id}", 
+                       password_hash="", role="api")
+    
+    logger.info(f"[Public API] agent_id: {agent_id}, query: {query}, config: {config}")
+    
+    # Call agent logic (giống endpoint gốc)
+    return await _chat_agent_internal(agent_id, request, query, config, meta, image_content, current_user, db, start_time)
+
+
 @chat.post("/agent/{agent_id}")
 async def chat_agent(
     agent_id: str,
@@ -449,19 +485,23 @@ async def chat_agent(
 ):
     """Sử dụng agent cụ thể để đối thoại (cần đăng nhập)"""
     start_time = asyncio.get_event_loop().time()
+    return await _chat_agent_internal(agent_id, request, query, config, meta, image_content, current_user, db, start_time)
 
+
+async def _chat_agent_internal(
+    agent_id: str,
+    request: Request,
+    query: str,
+    config: dict,
+    meta: dict,
+    image_content: str | None,
+    current_user: User,
+    db: Session,
+    start_time: float,
+):
+    """Internal chat logic shared by public and private endpoints"""
     logger.info(f"agent_id: {agent_id}, query: {query}, config: {config}, meta: {meta}")
     logger.info(f"image_content present: {image_content is not None}")
-    
-    # Verify agent access permission (for agent tokens)
-    auth_header = request.headers.get("Authorization", "")
-    if auth_header.startswith("Bearer "):
-        token = auth_header.split("Bearer ")[1]
-        if not AuthUtils.verify_agent_access(token, agent_id):
-            raise HTTPException(
-                status_code=403,
-                detail=f"Token không có quyền truy cập agent {agent_id}"
-            )
 
     if image_content:
         # Robust validation for image_content

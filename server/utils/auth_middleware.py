@@ -18,6 +18,7 @@ PUBLIC_PATHS = [
     r"^/api$",  # Health Check
     r"^/api/system/health$",  # Health Check
     r"^/api/system/info$",  # Lấy cấu hình thông tin hệ thống
+    r"^/api/chat/public/agent/.*$",  # Public chat endpoint với API key
 ]
 # Lấy database session
 def get_db():
