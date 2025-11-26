@@ -122,7 +122,7 @@ class SemanticCache:
             self._initialized = False
             return False
     
-    async def get(self, question: str) -> Optional[str]:
+    async def get(self, question: str, metadata_filter: Optional[Dict[str, Any]] = None) -> Optional[str]:
         """
         Get cached answer for similar question
         
@@ -132,6 +132,7 @@ class SemanticCache:
         
         Args:
             question: User question
+            metadata_filter: Optional filter for metadata (e.g. {"agent_version": "v1.0"})
             
         Returns:
             Cached answer if found, None otherwise
@@ -155,7 +156,12 @@ class SemanticCache:
                 return None
             
             # L1: Try exact hash match first (fast path)
-            cache_id = hashlib.md5(question.encode()).hexdigest()
+            # ID phải khớp với cách tạo ID trong set() - bao gồm cả metadata
+            id_content = question
+            if metadata_filter:
+                import json
+                id_content += json.dumps(metadata_filter, sort_keys=True)
+            cache_id = hashlib.md5(id_content.encode()).hexdigest()
             try:
                 exact_results = await asyncio.to_thread(
                     self._collection.get,
@@ -166,6 +172,17 @@ class SemanticCache:
                 if exact_results and exact_results.get("ids") and len(exact_results["ids"]) > 0:
                     # Exact match found!
                     metadata = exact_results["metadatas"][0]
+                    
+                    # Check metadata filter
+                    if metadata_filter:
+                        match = True
+                        for k, v in metadata_filter.items():
+                            if metadata.get(k) != v:
+                                match = False
+                                break
+                        if not match:
+                            raise ValueError("Metadata mismatch")
+
                     cached_at = datetime.fromisoformat(metadata.get("cached_at"))
                     age = datetime.utcnow() - cached_at
                     
@@ -182,11 +199,21 @@ class SemanticCache:
             
             # L2: Semantic search (fuzzy match)
             start_time = time.time()
+            
+            # Prepare query args
+            query_args = {
+                "query_texts": [question],
+                "n_results": 1,
+                "include": ["documents", "metadatas", "distances"]
+            }
+            
+            # Add where clause if filter provided
+            if metadata_filter:
+                query_args["where"] = metadata_filter
+
             results = await asyncio.to_thread(
                 self._collection.query,
-                query_texts=[question],
-                n_results=1,
-                include=["documents", "metadatas", "distances"]
+                **query_args
             )
             
             # Check if found
@@ -231,13 +258,14 @@ class SemanticCache:
             logger.warning(f"Cache get error (graceful degradation): {e}")
             return None
     
-    async def set(self, question: str, answer: str) -> bool:
+    async def set(self, question: str, answer: str, metadata: Optional[Dict[str, Any]] = None) -> bool:
         """
         Cache a Q&A pair
         
         Args:
             question: User question
             answer: Generated answer
+            metadata: Optional additional metadata
             
         Returns:
             True if cached successfully, False otherwise
@@ -267,17 +295,34 @@ class SemanticCache:
                 return False
             
             # Generate unique ID
-            cache_id = hashlib.md5(question.encode()).hexdigest()
+            # Note: We might want to include metadata in hash if we want different versions to coexist
+            # But for now, let's keep it simple. If same question, we overwrite or ignore?
+            # ChromaDB upserts by ID. If we use same ID for same question, we overwrite.
+            # If we want versioning, we should probably include version in ID or just let it overwrite?
+            # If we want to support multiple versions of same question, we need different IDs.
+            # Let's append metadata hash to ID if metadata exists.
+            
+            id_content = question
+            if metadata:
+                import json
+                id_content += json.dumps(metadata, sort_keys=True)
+                
+            cache_id = hashlib.md5(id_content.encode()).hexdigest()
+            
+            # Prepare metadata
+            meta = {
+                "question": question[:500],  # Truncate for storage
+                "cached_at": datetime.utcnow().isoformat(),
+                "answer_length": len(answer)
+            }
+            if metadata:
+                meta.update(metadata)
             
             # Add to cache
             await asyncio.to_thread(
                 self._collection.add,
                 documents=[answer],
-                metadatas=[{
-                    "question": question[:500],  # Truncate for storage
-                    "cached_at": datetime.utcnow().isoformat(),
-                    "answer_length": len(answer)
-                }],
+                metadatas=[meta],
                 ids=[cache_id]
             )
             

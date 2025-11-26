@@ -252,13 +252,13 @@ def get_embedding_config(embed_info: dict) -> dict:
                 # Object EmbedModelInfo
                 config_dict["model"] = embed_info.name
                 config_dict["api_key"] = os.getenv(embed_info.api_key) or embed_info.api_key
-                config_dict["base_url"] = embed_info.base_url
+                config_dict["base_url"] = os.getenv(embed_info.base_url) or embed_info.base_url
                 config_dict["dimension"] = embed_info.dimension
             else:
                 # Dạng dictionary
                 config_dict["model"] = embed_info["name"]
                 config_dict["api_key"] = os.getenv(embed_info["api_key"]) or embed_info["api_key"]
-                config_dict["base_url"] = embed_info["base_url"]
+                config_dict["base_url"] = os.getenv(embed_info["base_url"]) or embed_info["base_url"]
                 config_dict["dimension"] = embed_info.get("dimension", 1024)
         else:
             from src.models import select_embedding_model

@@ -8,6 +8,7 @@ from server.routers.knowledge_router import knowledge
 from server.routers.mindmap_router import mindmap
 from server.routers.system_router import system
 from server.routers.task_router import tasks
+from server.routers.api_keys_router import router as api_keys
 
 router = APIRouter()
 
@@ -20,3 +21,4 @@ router.include_router(knowledge)  # /api/knowledge/*
 router.include_router(mindmap)  # /api/mindmap/*
 router.include_router(graph)  # /api/graph/*
 router.include_router(tasks)  # /api/tasks/*
+router.include_router(api_keys)  # /api/keys/*

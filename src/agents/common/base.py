@@ -82,7 +82,17 @@ class BaseAgent:
             
             # Trích xuất attachments từ input_context (nếu có)
             attachments = (input_context or {}).get("attachments", [])
-            input_config = {"configurable": input_context, "recursion_limit": 100}
+            
+            # Prepare config
+            input_config = {"configurable": input_context or {}, "recursion_limit": 100}
+            
+            # Merge configurable from kwargs if present
+            if "configurable" in kwargs:
+                input_config["configurable"].update(kwargs["configurable"])
+                
+            # Allow other config overrides
+            if "recursion_limit" in kwargs:
+                input_config["recursion_limit"] = kwargs["recursion_limit"]
 
             async for msg, metadata in graph.astream(
                 {"messages": messages, "attachments": attachments},

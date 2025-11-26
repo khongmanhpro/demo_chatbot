@@ -11,7 +11,7 @@ const PYTHON_API_URL = process.env.PYTHON_API_URL || 'http://localhost:5050';
 // Agent token - không cần user trong database
 // Token type: "agent_token" cho phép truy cập tất cả agents
 // Payload: { sub: 'agent_InsuranceAdvisorAgent', type: 'agent_token', allowed_agents: [...] }
-const DEMO_USER_TOKEN = process.env.DEMO_USER_TOKEN || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZ2VudF9JbnN1cmFuY2VBZHZpc29yQWdlbnQiLCJ0eXBlIjoiYWdlbnRfdG9rZW4iLCJhbGxvd2VkX2FnZW50cyI6WyJJbnN1cmFuY2VBZHZpc29yQWdlbnQiXSwiZXhwIjoxNzk1NTY0MDgzLCJpYXQiOjE3NjQwMjgwODN9.Xpme8o8vJJFiFyyUmGGBMk9GaiUh1FgaLbOLUXV22iQ';
+const DEMO_USER_TOKEN = process.env.DEMO_USER_TOKEN || 'eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiYWdlbnRfSW5zdXJhbmNlQWR2aXNvckFnZW50IiwgInR5cGUiOiAiYWdlbnRfdG9rZW4iLCAiYWxsb3dlZF9hZ2VudHMiOiBbIkluc3VyYW5jZUFkdmlzb3JBZ2VudCJdLCAiZXhwIjogMTc5NTY1NjY4Nn0.V7Vs5BwH7L8gyl1eVrerTvf9e0nN--FZIC05z5Bo0g8';
 
 
 
@@ -64,7 +64,7 @@ app.post('/api/chat/:agentId', async (req, res) => {
     // Gọi Python API với streaming
     const response = await axios.post(
       `${PYTHON_API_URL}/api/chat/agent/${agentId}`,
-      { query, config: config || {}, meta: meta || {} },
+      { query, config: { ...config, thread_id: config?.thread_id || `thread_${Date.now()}` }, meta: meta || {} },
       {
         responseType: 'stream',
         headers: {

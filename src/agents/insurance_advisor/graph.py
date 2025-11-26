@@ -12,9 +12,11 @@ from src.agents.common.middlewares import (
 
 from .context import Context
 from .tools import get_tools
-from src.knowledge.semantic_cache import get_semantic_cache
+from src.knowledge.redis_cache import get_redis_cache
 from src.utils import logger
 from langchain.messages import AIMessageChunk
+import asyncio
+import hashlib
 
 
 class InsuranceAdvisorAgent(BaseAgent):
@@ -37,20 +39,22 @@ class InsuranceAdvisorAgent(BaseAgent):
         if self.graph:
             return self.graph
 
+        tools = self.get_tools()
+        
         dynamic_tool_middleware = DynamicToolMiddleware(
-            base_tools=self.get_tools(), mcp_servers=list(MCP_SERVERS.keys())
+            base_tools=tools, mcp_servers=list(MCP_SERVERS.keys())
         )
         await dynamic_tool_middleware.initialize_mcp_tools()
 
         graph = create_agent(
-            model=load_chat_model("siliconflow/Qwen/Qwen3-235B-A22B-Instruct-2507"),
-            tools=get_tools(),
+            model=load_chat_model("openai/gpt-4o-mini"),
+            tools=tools,
             middleware=[
                 context_aware_prompt,
                 inject_attachment_context,
                 context_based_model,
                 dynamic_tool_middleware,
-                context_window_manager,  # Quản lý context window để tránh vượt quá token limit
+                context_window_manager,
             ],
             checkpointer=await self._get_checkpointer(),
         )
@@ -59,10 +63,7 @@ class InsuranceAdvisorAgent(BaseAgent):
         return graph
 
     async def stream_messages(self, messages: list[str], input_context=None, **kwargs):
-        """
-        Override stream_messages to add semantic caching
-        """
-        # 1. Extract query
+        """Override stream_messages with semantic caching"""
         if not messages:
             async for item in super().stream_messages(messages, input_context, **kwargs):
                 yield item
@@ -73,37 +74,41 @@ class InsuranceAdvisorAgent(BaseAgent):
             query = query.content
         query = str(query)
 
-        # 2. Try cache
+        # Try Redis cache
+        prompt_hash = hashlib.md5(self.context_schema.system_prompt.encode()).hexdigest()
+        metadata_filter = {"prompt_version": prompt_hash}
+        
         try:
-            cache = await get_semantic_cache()
-            cached_answer = await cache.get(query)
+            cache = await get_redis_cache()
+            cached_answer = await cache.get(query, metadata_filter=metadata_filter)
             
             if cached_answer:
-                logger.info(f"✅ Agent Cache HIT for: {query[:50]}...")
-                # Yield cached response as if it came from the model
-                yield AIMessageChunk(content=cached_answer), {}
+                logger.info(f"✅ Redis Cache HIT: {query[:50]}...")
+                chunk_size = 100
+                for i in range(0, len(cached_answer), chunk_size):
+                    yield AIMessageChunk(content=cached_answer[i:i+chunk_size]), {"cached": True}
+                    await asyncio.sleep(0.005)
                 return
         except Exception as e:
-            logger.warning(f"Agent cache lookup failed: {e}")
+            logger.warning(f"Redis cache failed, continue without cache: {e}")
 
-        # 3. Cache MISS - Generate normally
+        # Cache MISS - generate
         full_response = ""
         try:
             async for msg, metadata in super().stream_messages(messages, input_context, **kwargs):
                 yield msg, metadata
-                
-                # Accumulate content for caching
-                if hasattr(msg, 'content') and msg.content:
+                # Chỉ lưu AI response, bỏ qua tool messages
+                if isinstance(msg, AIMessageChunk) and hasattr(msg, 'content') and msg.content:
                     full_response += msg.content
             
-            # 4. Save to cache (if response exists)
+            # Save to Redis cache
             if full_response:
                 try:
-                    cache = await get_semantic_cache()
-                    await cache.set(query, full_response)
+                    cache = await get_redis_cache()
+                    await cache.set(query, full_response, metadata={"prompt_version": prompt_hash})
                 except Exception as e:
-                    logger.warning(f"Agent cache save failed: {e}")
+                    logger.warning(f"Redis cache save failed (non-critical): {e}")
                     
         except Exception as e:
-            logger.error(f"Error in agent stream_messages: {e}")
+            logger.error(f"Error in stream_messages: {e}")
             raise e

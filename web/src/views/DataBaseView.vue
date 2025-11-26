@@ -215,7 +215,7 @@ import { ref, onMounted, reactive, watch, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router';
 import { useConfigStore } from '@/stores/config';
 import { message } from 'ant-design-vue'
-import { Database, Zap, FileDigit,  Waypoints, Building2 } from 'lucide-vue-next';
+import { Database, Zap, FileDigit,  Waypoints, Building2, BookText } from 'lucide-vue-next';
 import { LockOutlined, InfoCircleOutlined, QuestionCircleOutlined } from '@ant-design/icons-vue';
 import { databaseApi, typeApi } from '@/apis/knowledge_api';
 import HeaderComponent from '@/components/HeaderComponent.vue';
@@ -358,7 +358,8 @@ const getKbTypeLabel = (type) => {
   const labels = {
     lightrag: 'LightRAG',
     chroma: 'Chroma',
-    milvus: 'Milvus'
+    milvus: 'Milvus',
+    llamaindex: 'LlamaIndex'
   }
   return labels[type] || type
 }
@@ -367,7 +368,8 @@ const getKbTypeIcon = (type) => {
   const icons = {
     lightrag: Waypoints,
     chroma: FileDigit,
-    milvus: Building2
+    milvus: Building2,
+    llamaindex: BookText
   }
   return icons[type] || Database
 }
@@ -394,7 +396,8 @@ const getKbTypeColor = (type) => {
   const colors = {
     lightrag: 'purple',
     chroma: 'orange',
-    milvus: 'red'
+    milvus: 'red',
+    llamaindex: 'green'
   }
   return colors[type] || 'blue'
 }
@@ -403,7 +406,8 @@ const getKbTypeFeature = (type) => {
   const features = {
     lightrag: 'Chỉ mục cấu trúc đồ thị',
     chroma: 'Vector nhẹ',
-    milvus: 'Triển khai cấp sản xuất'
+    milvus: 'Triển khai cấp sản xuất',
+    llamaindex: 'Framework linh hoạt'
   }
   return features[type] || ''
 }

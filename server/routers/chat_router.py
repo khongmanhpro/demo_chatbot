@@ -464,8 +464,21 @@ async def chat_agent(
             )
 
     if image_content:
-        logger.info(f"image_content length: {len(image_content)}")
-        logger.info(f"image_content preview: {image_content[:50]}...")
+        # Robust validation for image_content
+        try:
+            # Check if it's the default Swagger UI value or too short to be a valid image
+            if image_content == "string" or len(image_content) < 100:
+                image_content = None
+                logger.info("Ignored invalid/default image_content value")
+            else:
+                # Try to validate if it's a real base64 string (optional but good for safety)
+                # For now, we assume if it's long enough and not "string", it might be valid.
+                # The actual decoding happens later in the agent logic, but we can log preview here.
+                logger.info(f"image_content length: {len(image_content)}")
+                logger.info(f"image_content preview: {image_content[:50]}...")
+        except Exception as e:
+            logger.warning(f"Error validating image_content: {e}")
+            image_content = None
 
     # Đảm bảo request_id tồn tại
     if "request_id" not in meta or not meta.get("request_id"):
@@ -569,11 +582,15 @@ async def chat_agent(
 
         try:
             full_msg = None
+            is_cached = False
             langgraph_config = {"configurable": input_context}
-            full_msg = None
-            langgraph_config = {"configurable": input_context}
+            
             logger.info(f"Starting stream_messages for thread_id={thread_id}")
             async for msg, metadata in agent.stream_messages(messages, input_context=input_context):
+                # Check if response from cache
+                if metadata and metadata.get("cached"):
+                    is_cached = True
+                
                 # Use string type check for robustness against import differences
                 is_ai_chunk = isinstance(msg, AIMessageChunk) or msg.__class__.__name__ == "AIMessageChunk"
                 
@@ -615,53 +632,54 @@ async def chat_agent(
                 yield make_chunk(status="interrupted", message="Phát hiện nội dung nhạy cảm, đã ngắt output", meta=meta)
                 return
 
-            # After streaming finished, check for interrupts and save messages
-
-            # Check for human approval interrupts
-            # Check for human approval interrupts
-            logger.info("Checking interrupts")
-            async for chunk in check_and_handle_interrupts(agent, langgraph_config, make_chunk, meta, thread_id):
-                yield chunk
-            logger.info("Interrupts check done")
+            # Skip interrupt check and state check for cached responses
+            if not is_cached:
+                logger.info("Checking interrupts")
+                async for chunk in check_and_handle_interrupts(agent, langgraph_config, make_chunk, meta, thread_id):
+                    yield chunk
+                logger.info("Interrupts check done")
 
             meta["time_cost"] = asyncio.get_event_loop().time() - start_time
-            try:
-                graph = await agent.get_graph()
-                state = await graph.aget_state(langgraph_config)
-                agent_state = _extract_agent_state(getattr(state, "values", {})) if state else {}
-            except Exception:
-                agent_state = {}
+            
+            # Skip state check for cached responses
+            if not is_cached:
+                try:
+                    graph = await agent.get_graph()
+                    state = await graph.aget_state(langgraph_config)
+                    agent_state = _extract_agent_state(getattr(state, "values", {})) if state else {}
+                except Exception:
+                    agent_state = {}
 
-            if agent_state:
-                yield make_chunk(status="agent_state", agent_state=agent_state, meta=meta)
+                if agent_state:
+                    yield make_chunk(status="agent_state", agent_state=agent_state, meta=meta)
 
             yield make_chunk(status="finished", meta=meta)
             logger.info("Sent finished chunk")
 
-            # Save all messages from LangGraph state
-            # Save all messages from LangGraph state
-            try:
-                await save_messages_from_langgraph_state(
-                    agent_instance=agent,
-                    thread_id=thread_id,
-                    conv_mgr=conv_manager,
-                    config_dict=langgraph_config,
-                )
-            except Exception as e:
-                logger.warning(f"Could not save from LangGraph state: {e}")
-                # Fallback: If no state (e.g. Cache Hit), save manually using full_msg
-                if full_msg and hasattr(full_msg, "content"):
-                    logger.info("Fallback: Saving cached/direct response to DB")
-                    try:
-                        conv_manager.add_message_by_thread_id(
-                            thread_id=thread_id,
-                            role="assistant",
-                            content=full_msg.content,
-                            message_type="text",
-                            extra_metadata={"cached": True}
-                        )
-                    except Exception as ex:
-                        logger.error(f"Error saving fallback message: {ex}")
+            # Save messages (skip LangGraph state for cached responses)
+            if is_cached and full_msg and hasattr(full_msg, "content"):
+                # Cached response - save directly
+                try:
+                    conv_manager.add_message_by_thread_id(
+                        thread_id=thread_id,
+                        role="assistant",
+                        content=full_msg.content,
+                        message_type="text",
+                        extra_metadata={"cached": True}
+                    )
+                except Exception as e:
+                    logger.error(f"Error saving cached message: {e}")
+            else:
+                # Normal response - save from LangGraph state
+                try:
+                    await save_messages_from_langgraph_state(
+                        agent_instance=agent,
+                        thread_id=thread_id,
+                        conv_mgr=conv_manager,
+                        config_dict=langgraph_config,
+                    )
+                except Exception as e:
+                    logger.warning(f"Could not save from LangGraph state: {e}")
 
         except (asyncio.CancelledError, ConnectionError) as e:
             # Client chủ động ngắt kết nối, kiểm tra ngắt và lưu nội dung đã tạo một phần

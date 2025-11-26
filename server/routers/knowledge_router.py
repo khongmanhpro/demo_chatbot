@@ -787,6 +787,21 @@ async def get_knowledge_base_query_params(db_id: str, current_user: User = Depen
                 )
 
             params = {"type": "milvus", "options": params_list}
+        elif kb_type == "llamaindex":
+            params = {
+                "type": "llamaindex",
+                "options": [
+                    {
+                        "key": "top_k",
+                        "label": "TopK",
+                        "type": "number",
+                        "default": 10,
+                        "min": 1,
+                        "max": 100,
+                        "description": "Số lượng kết quả tối đa trả về",
+                    },
+                ],
+            }
         else:
             # Loại không xác định, trả về params cơ bản
             params = {

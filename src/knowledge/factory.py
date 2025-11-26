@@ -1,4 +1,5 @@
 from src.knowledge.base import KBNotFoundError, KnowledgeBase
+from src.knowledge.implementations.llamaindex import LlamaIndexKB
 from src.utils import logger
 
 
@@ -105,3 +106,32 @@ class KnowledgeBaseFactory:
             Dictionary cấu hình mặc định
         """
         return cls._default_configs.get(kb_type, {}).copy()
+
+# Register available knowledge base types
+# Note: Circular import might be an issue if we import at top level, 
+# but for now we assume implementations don't import factory.
+# If they do, we should move registration to a separate setup file or inside a function.
+try:
+    from src.knowledge.implementations.chroma import ChromaKB
+    KnowledgeBaseFactory.register("chroma", ChromaKB)
+except ImportError:
+    pass
+
+try:
+    from src.knowledge.implementations.milvus import MilvusKB
+    KnowledgeBaseFactory.register("milvus", MilvusKB)
+except ImportError:
+    pass
+
+try:
+    from src.knowledge.implementations.lightrag import LightRagKB
+    KnowledgeBaseFactory.register("lightrag", LightRagKB)
+except ImportError:
+    pass
+
+try:
+    from src.knowledge.implementations.llamaindex import LlamaIndexKB
+    KnowledgeBaseFactory.register("llamaindex", LlamaIndexKB)
+except ImportError:
+    pass
+

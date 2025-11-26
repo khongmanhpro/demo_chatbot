@@ -279,3 +279,5 @@ python3 test/test_mysql_connection.py
 *Tài liệu này được tạo tự động dựa trên phân tích codebase. Cập nhật: 2025-11-23*
 
 
+
+

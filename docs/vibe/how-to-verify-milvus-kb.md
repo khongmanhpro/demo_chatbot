@@ -275,3 +275,5 @@ Khi mọi thứ hoạt động đúng, bạn sẽ thấy:
 Nếu tất cả 4 điểm trên đều ✅, KB đã sẵn sàng để agent sử dụng!
 
 
+
+

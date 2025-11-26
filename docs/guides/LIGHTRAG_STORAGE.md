@@ -195,3 +195,5 @@ Khi xóa một LightRAG knowledge base:
 - LightRAG tạo nodes với label `{db_id}` và các entity types khác nhau
 - Để query LightRAG graph, sử dụng LightRAG API hoặc query Neo4j trực tiếp với label `{db_id}`
 
+
+

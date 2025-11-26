@@ -202,6 +202,18 @@ DEFAULT_EMBED_MODELS: dict[str, EmbedModelInfo] = {
         base_url="https://dashscope.aliyuncs.com/compatible-mode/v1/embeddings",
         api_key="DASHSCOPE_API_KEY",
     ),
+    "openai/text-embedding-3-small": EmbedModelInfo(
+        name="text-embedding-3-small",
+        dimension=1536,
+        base_url="OPENAI_BASE_URL",
+        api_key="OPENAI_API_KEY",
+    ),
+    "openai/text-embedding-3-large": EmbedModelInfo(
+        name="text-embedding-3-large",
+        dimension=3072,
+        base_url="OPENAI_BASE_URL",
+        api_key="OPENAI_API_KEY",
+    ),
 }
 
 

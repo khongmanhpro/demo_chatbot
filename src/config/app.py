@@ -50,6 +50,9 @@ class Config(BaseModel):
     semantic_cache_similarity_threshold: float = Field(default=0.75, description="Ngưỡng similarity cho cache hit (0-1, tuned for Vietnamese)")
     semantic_cache_ttl_hours: int = Field(default=24, description="Thời gian sống của cache entry (giờ)")
     semantic_cache_max_size: int = Field(default=10000, description="Số lượng cache entries tối đa")
+    
+    # Redis Cache (Persistent, scalable)
+    redis_cache_url: str = Field(default="redis://redis:6379/1", description="Redis cache URL")
 
     # ============================================================
     # Cấu hình model

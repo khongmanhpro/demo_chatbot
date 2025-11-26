@@ -93,3 +93,4 @@ test = [
     "pytest-httpx>=0.32.0",
     "pytest-cov>=6.0.0",
 ]
+redis = "^5.0.0"

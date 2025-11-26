@@ -46,6 +46,8 @@ def load_chat_model(fully_specified_name: str, **kwargs) -> BaseChatModel:
                 api_key=SecretStr(api_key),
                 base_url=base_url,
                 stream_usage=True,
+                timeout=60.0,  # Tăng timeout cho API chậm
+                max_retries=2,  # Retry nếu timeout
             )
         except Exception as e:
             raise ValueError(f"Model provider {provider} load failed, {e} \n {traceback.format_exc()}")

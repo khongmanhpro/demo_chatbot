@@ -558,7 +558,8 @@ class KnowledgeBase(ABC):
 
             def make_retriever(db_id):
                 async def retriever(query_text):
-                    return await self.aquery(query_text, db_id)
+                    # Increased top_k from 10 to 20 for better diversity across multiple files
+                    return await self.aquery(query_text, db_id, top_k=20)
 
                 return retriever
 
