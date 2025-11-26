@@ -21,11 +21,11 @@ class RedisSemanticCache:
     def __init__(
         self,
         redis_url: str = "redis://localhost:6379/1",
-        ttl_hours: int = 720,  # 30 ngày
+        ttl_hours: int = 0,  # 0 = Vô thời hạn (persistent forever)
         key_prefix: str = "agent_cache:"
     ):
         self.redis_url = redis_url
-        self.ttl_seconds = ttl_hours * 3600
+        self.ttl_seconds = ttl_hours * 3600 if ttl_hours > 0 else 0
         self.key_prefix = key_prefix
         self._client: Optional[redis.Redis] = None
         
@@ -84,9 +84,13 @@ class RedisSemanticCache:
             #     key_content = f"{user_id}:{key_content}"
             cache_key = self.key_prefix + hashlib.md5(key_content.encode()).hexdigest()
             
-            # Lưu với TTL
-            await self._client.setex(cache_key, self.ttl_seconds, answer)
-            logger.info(f"💾 Redis cached: {query[:50]}... (TTL: {self.ttl_seconds//3600}h)")
+            # Lưu với hoặc không TTL
+            if self.ttl_seconds > 0:
+                await self._client.setex(cache_key, self.ttl_seconds, answer)
+                logger.info(f"💾 Redis cached: {query[:50]}... (TTL: {self.ttl_seconds//3600}h)")
+            else:
+                await self._client.set(cache_key, answer)
+                logger.info(f"💾 Redis cached: {query[:50]}... (Permanent)")
             return True
         except Exception as e:
             logger.warning(f"Redis cache set error: {e}")
