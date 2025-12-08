@@ -82,6 +82,10 @@ class Config(BaseModel):
     # Cấu hình agent
     # ============================================================
     default_agent_id: str = Field(default="", description="Agent ID mặc định")
+    thread_reset_threshold: int = Field(
+        default=15,
+        description="Số lượng tin nhắn tối đa trước khi tự động tạo thread mới (để tránh vượt quá token limit)",
+    )
 
     # ============================================================
     # Thông tin model (chỉ đọc, không persist)

@@ -411,6 +411,38 @@ class ConversationManager:
 
         return stats
 
+    def get_stats_by_thread_id(self, thread_id: str) -> ConversationStats | None:
+        """
+        Get conversation statistics by thread ID
+
+        Args:
+            thread_id: Thread ID
+
+        Returns:
+            ConversationStats object or None if not found
+        """
+        conversation = self.get_conversation_by_thread_id(thread_id)
+        if not conversation:
+            return None
+        return self.get_stats(conversation.id)
+
+    def should_reset_thread(self, thread_id: str, max_messages: int = 15) -> bool:
+        """
+        Check if thread should be reset based on message count
+
+        Args:
+            thread_id: Thread ID
+            max_messages: Maximum number of messages before reset (default: 15)
+
+        Returns:
+            True if thread should be reset, False otherwise
+        """
+        stats = self.get_stats_by_thread_id(thread_id)
+        if not stats:
+            return False
+        
+        return stats.message_count >= max_messages
+
     def get_tool_call_by_langgraph_id(self, langgraph_tool_call_id: str) -> ToolCall | None:
         """
         Get tool call by LangGraph tool_call_id

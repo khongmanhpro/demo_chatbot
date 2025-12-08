@@ -211,6 +211,42 @@ class BaseAgent:
         """Lấy instance lưu trữ bất đồng bộ"""
         return AsyncSqliteSaver(await self.get_async_conn())
 
+    async def delete_checkpoint(self, thread_id: str, user_id: str) -> bool:
+        """
+        Delete LangGraph checkpoint data for a specific thread
+        
+        Args:
+            thread_id: Thread ID to delete
+            user_id: User ID associated with the thread
+            
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            graph = await self.get_graph()
+            
+            if not await self.check_checkpointer():
+                logger.warning(f"No checkpointer available for agent {self.name}, cannot delete checkpoint")
+                return False
+            
+            config = {"configurable": {"thread_id": thread_id, "user_id": user_id}}
+            
+            # Delete checkpoint by putting None state
+            # This is the standard way to delete checkpoints in LangGraph
+            checkpointer = graph.checkpointer
+            if checkpointer:
+                # Use aput with None to delete
+                await checkpointer.aput(config, None, {}, {})
+                logger.info(f"Deleted checkpoint for thread {thread_id}")
+                return True
+            else:
+                logger.warning(f"Checkpointer not available")
+                return False
+                
+        except Exception as e:
+            logger.error(f"Error deleting checkpoint for thread {thread_id}: {e}")
+            return False
+
     def load_metadata(self) -> dict:
         """Load metadata from metadata.toml file in the agent's source directory."""
         if self._metadata_cache is not None:

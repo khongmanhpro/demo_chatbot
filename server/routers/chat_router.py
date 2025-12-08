@@ -235,7 +235,10 @@ async def save_partial_message(conv_mgr, thread_id, full_msg=None, error_message
             extra_metadata=extra_metadata,
         )
 
-        logger.info(f"Saved message due to {error_type}: {saved_msg.id}")
+        if saved_msg:
+            logger.info(f"Saved message due to {error_type}: {saved_msg.id}")
+        else:
+            logger.warning(f"Failed to save message due to {error_type}")
         return saved_msg
 
     except Exception as e:
@@ -501,24 +504,42 @@ async def _chat_agent_internal(
 ):
     """Internal chat logic shared by public and private endpoints"""
     logger.info(f"agent_id: {agent_id}, query: {query}, config: {config}, meta: {meta}")
-    logger.info(f"image_content present: {image_content is not None}")
+    logger.info(f"[DEBUG] image_content RAW value: {repr(image_content)}")
+    logger.info(f"[DEBUG] image_content type: {type(image_content)}")
+    logger.info(f"[DEBUG] image_content is not None: {image_content is not None}")
 
+    # Robust validation for image_content
+    # IMPORTANT: Create new variable to avoid Python closure issue
+    validated_image_content = None
     if image_content:
-        # Robust validation for image_content
         try:
-            # Check if it's the default Swagger UI value or too short to be a valid image
-            if image_content == "string" or len(image_content) < 100:
-                image_content = None
-                logger.info("Ignored invalid/default image_content value")
+            # Normalize and validate
+            image_content_stripped = image_content.strip()
+            logger.info(f"[DEBUG] image_content_stripped: {repr(image_content_stripped[:100]) if image_content_stripped else 'empty'}")
+            
+            # Check for invalid values: empty, "string", "null", or too short
+            # Also check if it looks like a valid base64 string (basic check)
+            if (
+                not image_content_stripped
+                or image_content_stripped.lower() in ("string", "null", "none")
+                or len(image_content_stripped) < 100
+            ):
+                validated_image_content = None
+                logger.info(f"[VALIDATION] Ignored invalid/default image_content value: {image_content_stripped[:50] if image_content_stripped else 'empty'}")
             else:
-                # Try to validate if it's a real base64 string (optional but good for safety)
-                # For now, we assume if it's long enough and not "string", it might be valid.
-                # The actual decoding happens later in the agent logic, but we can log preview here.
-                logger.info(f"image_content length: {len(image_content)}")
-                logger.info(f"image_content preview: {image_content[:50]}...")
+                # Valid base64 string
+                validated_image_content = image_content_stripped
+                logger.info(f"[VALIDATION] Valid image_content received, length: {len(validated_image_content)}")
+                logger.info(f"[VALIDATION] image_content preview: {validated_image_content[:50]}...")
         except Exception as e:
             logger.warning(f"Error validating image_content: {e}")
-            image_content = None
+            validated_image_content = None
+    else:
+        # Explicitly set to None if falsy (handles None, "", etc.)
+        logger.info(f"[DEBUG] image_content is falsy, setting to None")
+        validated_image_content = None
+    
+    logger.info(f"[DEBUG] FINAL validated_image_content value: {repr(validated_image_content)}")
 
     # Đảm bảo request_id tồn tại
     if "request_id" not in meta or not meta.get("request_id"):
@@ -531,7 +552,7 @@ async def _chat_agent_internal(
             "server_model_name": config.get("model", agent_id),
             "thread_id": config.get("thread_id"),
             "user_id": current_user.id,
-            "has_image": bool(image_content),
+            "has_image": bool(validated_image_content),
         }
     )
 
@@ -544,29 +565,29 @@ async def _chat_agent_internal(
             + b"\n"
         )
 
-    async def stream_messages():
-        # Xây dựng tin nhắn đa phương thức
-        if image_content:
-            # Định dạng tin nhắn đa phương thức
-            human_message = HumanMessage(
-                content=[
-                    {"type": "text", "text": query},
-                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_content}"}},
-                ]
-            )
-            message_type = "multimodal_image"
-        else:
-            # Tin nhắn văn bản thông thường
-            human_message = HumanMessage(content=query)
-            message_type = "text"
+    # Xây dựng tin nhắn đa phương thức TRƯỚC KHI vào nested function
+    if validated_image_content:
+        # Định dạng tin nhắn đa phương thức
+        human_message = HumanMessage(
+            content=[
+                {"type": "text", "text": query},
+                {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{validated_image_content}"}},
+            ]
+        )
+        message_type = "multimodal_image"
+    else:
+        # Tin nhắn văn bản thông thường
+        human_message = HumanMessage(content=query)
+        message_type = "text"
 
+    async def stream_messages():
         # Đại diện cho việc server đã nhận được request, gửi định dạng tin nhắn thân thiện với frontend
         init_msg = {"role": "user", "content": query, "type": "human"}
 
         # Nếu có ảnh, thêm thông tin liên quan đến ảnh
-        if image_content:
+        if validated_image_content:
             init_msg["message_type"] = "multimodal_image"
-            init_msg["image_content"] = image_content
+            init_msg["image_content"] = validated_image_content
         else:
             init_msg["message_type"] = "text"
 
@@ -605,11 +626,57 @@ async def _chat_agent_internal(
                 role="user",
                 content=query,
                 message_type=message_type,
-                image_content=image_content,
+                image_content=validated_image_content,
                 extra_metadata={"raw_message": human_message.model_dump()},
             )
         except Exception as e:
             logger.error(f"Error saving user message: {e}")
+
+        # Check if thread should be reset (after saving user message)
+        thread_was_reset = False
+        old_thread_id_for_notification = None
+        try:
+            if conv_manager.should_reset_thread(thread_id, max_messages=conf.thread_reset_threshold):
+                old_thread_id = thread_id
+                old_conversation = conv_manager.get_conversation_by_thread_id(old_thread_id)
+                
+                logger.info(f"Thread {old_thread_id} reached message limit ({conf.thread_reset_threshold}), creating new thread")
+                
+                # Generate new thread ID
+                thread_id = str(uuid.uuid4())
+                
+                # Create new conversation
+                new_conversation = conv_manager.create_conversation(
+                    user_id=user_id,
+                    agent_id=agent_id,
+                    title=f"{old_conversation.title} (tiếp)" if old_conversation else "Cuộc hội thoại mới",
+                    thread_id=thread_id,
+                )
+                
+                # Soft delete old conversation
+                conv_manager.delete_conversation(old_thread_id, soft_delete=True)
+                
+                # Cleanup LangGraph checkpoint for old thread
+                try:
+                    await agent.delete_checkpoint(old_thread_id, user_id)
+                    logger.info(f"Cleaned up checkpoint for old thread {old_thread_id}")
+                except Exception as checkpoint_error:
+                    logger.error(f"Error cleaning up checkpoint: {checkpoint_error}")
+                
+                # Update input_context and meta with new thread_id
+                input_context["thread_id"] = thread_id
+                meta["thread_id"] = thread_id
+                meta["old_thread_id"] = old_thread_id
+                
+                # Flag for notification later
+                thread_was_reset = True
+                old_thread_id_for_notification = old_thread_id
+                
+                logger.info(f"Thread reset complete: {old_thread_id} -> {thread_id}")
+        except Exception as e:
+            logger.error(f"Error checking/resetting thread: {e}")
+            # Continue with current thread if reset fails
+
 
         try:
             assert thread_id, "thread_id is required"
@@ -626,6 +693,17 @@ async def _chat_agent_internal(
             langgraph_config = {"configurable": input_context}
             
             logger.info(f"Starting stream_messages for thread_id={thread_id}")
+            
+            # Send thread reset notification if applicable (before streaming starts)
+            if thread_was_reset and old_thread_id_for_notification:
+                yield make_chunk(
+                    status="thread_reset",
+                    old_thread_id=old_thread_id_for_notification,
+                    new_thread_id=thread_id,
+                    message="Đã tạo cuộc hội thoại mới để tối ưu hiệu suất",
+                    meta=meta,
+                )
+            
             async for msg, metadata in agent.stream_messages(messages, input_context=input_context):
                 # Check if response from cache
                 if metadata and metadata.get("cached"):
