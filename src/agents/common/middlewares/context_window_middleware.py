@@ -344,10 +344,10 @@ class ContextWindowMiddleware(AgentMiddleware):
     Tự động truncate messages khi tổng số tokens vượt quá giới hạn
     """
     
-    def __init__(self, max_tokens: int = 115000, preserve_system: bool = True):
+    def __init__(self, max_tokens: int = 90000, preserve_system: bool = True):
         """
         Args:
-            max_tokens: Số tokens tối đa (mặc định 115000 để có buffer an toàn với model 128k)
+            max_tokens: Số tokens tối đa (mặc định 90000 để có buffer an toàn với model 100k limit)
             preserve_system: Giữ lại system messages (không truncate)
         """
         super().__init__()
@@ -397,5 +397,5 @@ class ContextWindowMiddleware(AgentMiddleware):
 
 
 # Tạo middleware instance mặc định
-# Giảm xuống 115000 để có buffer lớn hơn (model limit 128k, cần buffer cho functions và overhead)
-context_window_manager = ContextWindowMiddleware(max_tokens=115000, preserve_system=True)
+# Giảm xuống 90000 để có buffer lớn hơn (model limit 100k, cần buffer cho functions và overhead)
+context_window_manager = ContextWindowMiddleware(max_tokens=90000, preserve_system=True)
